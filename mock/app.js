@@ -4,7 +4,7 @@
 // データは画面の中だけにあり、開き直すとサンプルに戻る。
 //
 // URLの末尾に付けると、通常は見られない状態を確認できる。
-//   ?fail=save    保存と移動に失敗する
+//   ?fail=save    保存・移動・並べ替えに失敗する
 //   ?fail=delete  削除に失敗する
 //   ?fail=load    一覧を読み込めない
 //   ?sample=many  カードが多い場合と、タイトルが長い場合
@@ -67,6 +67,25 @@ function placeTask(task, listId, beforeId) {
   task.listId = listId;
   const index = beforeId === null ? tasks.length : tasks.findIndex((other) => other.id === beforeId);
   tasks.splice(index, 0, task);
+}
+
+// 並べ替えの基準。同じ順位のタスクは、今の並び順を保つ
+const PRIORITY_ORDER = ['高', '中', '低'];
+const SORTS = {
+  priority: {
+    label: '優先度順',
+    compare: (a, b) => PRIORITY_ORDER.indexOf(a.priority) - PRIORITY_ORDER.indexOf(b.priority),
+  },
+  due: {
+    label: '期限順',
+    // 期限のないタスクは最後に置く
+    compare: (a, b) => (a.due || '9999-99-99').localeCompare(b.due || '9999-99-99'),
+  },
+};
+
+function sortList(listId, key) {
+  const sorted = tasksIn(listId).sort(SORTS[key].compare);
+  tasks = [...tasks.filter((task) => task.listId !== listId), ...sorted];
 }
 
 // ---- ボード画面 ----
@@ -137,6 +156,15 @@ function createCard(task) {
   return item;
 }
 
+function createSortButton(list, key) {
+  const button = createElement('button', 'sort-button', SORTS[key].label);
+  button.type = 'button';
+  button.dataset.sort = key;
+  button.setAttribute('aria-label', `${list.name}を${SORTS[key].label}に並べ替え`);
+  button.addEventListener('click', () => handleSort(list.id, key));
+  return button;
+}
+
 function createList(list) {
   const listTasks = tasksIn(list.id);
   const section = createElement('section', 'list');
@@ -144,7 +172,12 @@ function createList(list) {
   section.setAttribute('aria-label', list.name);
 
   const header = createElement('div', 'list-header');
-  header.append(createElement('h2', '', list.name), createElement('span', 'count', `${listTasks.length}件`));
+  header.append(
+    createElement('h2', '', list.name),
+    createElement('span', 'count', `${listTasks.length}件`),
+    createSortButton(list, 'priority'),
+    createSortButton(list, 'due'),
+  );
 
   const cards = createElement('ul', 'cards');
   if (listTasks.length === 0) {
@@ -218,6 +251,20 @@ function handleDrop(event, listId, cards) {
     placeTask(task, listId, next ? Number(next.dataset.id) : null);
   }
   render();
+}
+
+// ボタンを押したときに1回だけ並べ替える。その後は手動で動かせる
+function handleSort(listId, key) {
+  if (failMode === 'save') {
+    showMessage(boardMessage, MESSAGES.save);
+    return;
+  }
+  showMessage(boardMessage, '');
+  sortList(listId, key);
+  render();
+  const list = board.querySelector(`[data-list-id="${listId}"]`);
+  list.querySelector('.cards').scrollTop = 0;
+  list.querySelector(`[data-sort="${key}"]`).focus();
 }
 
 // ---- タスク編集画面 ----
