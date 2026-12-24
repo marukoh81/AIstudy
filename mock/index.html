@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>タスク管理（モック）</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="app-header">
+    <h1>タスク管理</h1>
+  </header>
+
+  <p id="board-message" class="board-message" role="alert" hidden></p>
+
+  <!-- 3つのリストは app.js が作る -->
+  <main id="board" class="board"></main>
+
+  <!-- タスク編集画面（追加と編集で共用） -->
+  <dialog id="task-dialog" class="dialog" aria-labelledby="dialog-heading">
+    <form id="task-form" novalidate>
+      <h2 id="dialog-heading">タスクの編集</h2>
+
+      <div class="field">
+        <label for="task-title">タイトル <span class="required">必須</span></label>
+        <input id="task-title" type="text" autocomplete="off" aria-describedby="title-error">
+        <p id="title-error" class="error" role="alert" hidden></p>
+      </div>
+
+      <div class="field">
+        <label for="task-description">説明文</label>
+        <textarea id="task-description" rows="5" aria-describedby="description-error"></textarea>
+        <p id="description-error" class="error" role="alert" hidden></p>
+      </div>
+
+      <div class="field-row">
+        <div class="field">
+          <label for="task-priority">優先度</label>
+          <select id="task-priority">
+            <option>高</option>
+            <option>中</option>
+            <option>低</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="task-due">期限</label>
+          <input id="task-due" type="date" max="9999-12-31">
+        </div>
+        <div class="field">
+          <label for="task-status">状態</label>
+          <select id="task-status"></select>
+        </div>
+      </div>
+
+      <p id="form-error" class="error form-error" role="alert" hidden></p>
+
+      <div class="actions">
+        <button id="delete-button" type="button" class="button button-danger">削除</button>
+        <span class="spacer"></span>
+        <button id="cancel-button" type="button" class="button">キャンセル</button>
+        <button type="submit" class="button button-primary">保存</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- 削除の確認メッセージ -->
+  <dialog id="confirm-dialog" class="dialog dialog-small" aria-labelledby="confirm-text">
+    <p id="confirm-text"></p>
+    <div class="actions">
+      <span class="spacer"></span>
+      <button id="confirm-cancel" type="button" class="button">キャンセル</button>
+      <button id="confirm-ok" type="button" class="button button-danger-fill">OK</button>
+    </div>
+  </dialog>
+
+  <script src="app.js"></script>
+</body>
+</html>
