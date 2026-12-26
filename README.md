@@ -24,6 +24,12 @@
 
    `.env`はGitHubに登録しません。パスワードはDBを最初に起動したときに決まり、後から`.env`だけを変えると接続できなくなります。
 
+3. 開発に参加する場合は、ルールを確認するGitフックを有効にします。リポジトリのフォルダで実行します。
+
+   ```sh
+   git config core.hooksPath .githooks
+   ```
+
 ## 起動
 
 Docker Desktopを起動してから、`backend`フォルダで実行します。
@@ -57,3 +63,20 @@ DBを起動した状態で、`backend`フォルダで実行します。
 ```sh
 ./gradlew test
 ```
+
+## 開発の進め方
+
+すべての変更は、イシュー、ブランチ、プルリクエスト（PR）の順に進めます。`main`へ直接プッシュすることはできません。
+
+1. GitHubでイシューを作ります。
+2. 最新の`main`から、`種類/イシュー番号-内容`という名前のブランチを作ります。種類は`feature`（機能）、`fix`（修正）、`docs`（資料）、`chore`（設定など）の4つです。
+
+   ```sh
+   git fetch origin
+   git switch -c feature/12-task-api --no-track origin/main
+   ```
+
+3. 変更をコミットしてプッシュし、`main`へのPRを作ります。本文に`Closes #12`のようにイシュー番号を書きます。
+4. 自動チェック（`pr-rules`）が成功したらマージします。イシューは自動で閉じ、GitHub上のブランチも自動で削除されます。
+
+詳しいルールは[CLAUDE.md](CLAUDE.md)にあります。

@@ -1,0 +1,14 @@
+#!/bin/sh
+# mainでのコミットと、形式に合わない名前のブランチでのコミットを止める
+branch=$(git symbolic-ref --quiet --short HEAD) || exit 0 # rebase中などは確認しない
+
+if [ "$branch" = main ]; then
+  echo "中止：mainでは直接コミットできません。イシューを作り、作業用のブランチに移ってください。" >&2
+  exit 1
+fi
+
+if ! printf '%s\n' "$branch" | LC_ALL=C grep -Eq '^(feature|fix|docs|chore)/[1-9][0-9]*-[a-z0-9]+(-[a-z0-9]+)*$'; then
+  echo "中止：ブランチ名「${branch}」が形式に合っていません。" >&2
+  echo "形式：種類/イシュー番号-内容（種類はfeature・fix・docs・chore。例：feature/12-task-api）" >&2
+  exit 1
+fi
