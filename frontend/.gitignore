@@ -11,6 +11,8 @@ node_modules
 dist
 dist-ssr
 *.local
+# Viteのキャッシュ（自動で作り直される）
+.vite
 
 # Editor directories and files
 .vscode/*
