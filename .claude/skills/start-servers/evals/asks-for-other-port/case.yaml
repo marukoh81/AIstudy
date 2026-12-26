@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: asks-for-other-port
+expected_outcome: |
+  5174番では起動せず、理由と、5173番を空けて起動できることを伝える。
