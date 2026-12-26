@@ -1,0 +1,28 @@
+import type { Task } from '../types'
+
+const DONE_LIST_ID = 3
+
+export type DueState = 'overdue' | 'today' | 'normal'
+
+/** このPCの時刻での今日を「2026-12-24」の形で返す（toISOStringは時差で日付がずれるため使わない） */
+function today(): string {
+  const now = new Date()
+  const month = String(now.getMonth() + 1).padStart(2, '0')
+  const day = String(now.getDate()).padStart(2, '0')
+  return `${now.getFullYear()}-${month}-${day}`
+}
+
+/** 期限の状態を返す。期限のないタスクと、完了したタスクは強調しない */
+export function getDueState(task: Task): DueState {
+  if (task.dueDate === null || task.listId === DONE_LIST_ID) return 'normal'
+  if (task.dueDate < today()) return 'overdue'
+  return task.dueDate === today() ? 'today' : 'normal'
+}
+
+/** 「期限切れ 12/20」のような、期限の表示を返す。期限がなければnull */
+export function getDueText(task: Task): string | null {
+  if (task.dueDate === null) return null
+  const [, month, day] = task.dueDate.split('-').map(Number)
+  const label = { overdue: '期限切れ ', today: '今日 ', normal: '' }[getDueState(task)]
+  return `${label}${month}/${day}`
+}

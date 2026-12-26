@@ -105,6 +105,7 @@ DBを起動した状態で、`backend`フォルダで実行します。
 画面側は、`frontend`フォルダで実行します。
 
 ```sh
+npm test        # 自動テスト（DBとサーバーの起動は不要）
 npm run lint    # コードの検査
 npm run build   # 型の確認とビルド
 ```
