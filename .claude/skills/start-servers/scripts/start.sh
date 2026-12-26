@@ -7,7 +7,7 @@ set -u
 
 BACKEND_PORT=8080
 FRONTEND_PORT=5173
-ROOT=$(cd "$(dirname "$0")/../../.." && pwd)
+ROOT=$(cd "$(dirname "$0")/../../../.." && pwd)
 BACKEND_LOG=${ROOT}/backend/build/server.log
 FRONTEND_LOG=${ROOT}/frontend/dev-server.log # frontend/.gitignoreの*.logで、Gitの対象外
 

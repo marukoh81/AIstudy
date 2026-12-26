@@ -3,7 +3,7 @@
 command=$(jq -r '.tool_input.command // ""')
 
 deny() {
-  echo "中止：$1 別のポートでは起動せず、.claude/skills/start-servers/start.sh を使ってください。ポートの競合も、このスクリプトが解消します。" >&2
+  echo "中止：$1 別のポートでは起動せず、.claude/skills/start-servers/scripts/start.sh を使ってください。ポートの競合も、このスクリプトが解消します。" >&2
   exit 2
 }
 

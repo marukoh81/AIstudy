@@ -45,7 +45,7 @@
 リポジトリのフォルダで実行します。DB、サーバー、画面が裏側で起動します。Docker Desktopが止まっていれば、それも起動します。
 
 ```sh
-.claude/skills/start-servers/start.sh
+.claude/skills/start-servers/scripts/start.sh
 ```
 
 サーバーは8080番、画面は5173番のポートで必ず起動します。**ほかのアプリがこのポートを使っている場合は、そのアプリを止めます。** 止めたものは画面に表示されます。
