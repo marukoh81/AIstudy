@@ -56,6 +56,28 @@ docker compose up -d --wait   # DBを起動
 docker compose exec db psql -U taskmanagement -d taskmanagement
 ```
 
+## テストデータを入れる
+
+`backend`フォルダで実行します。確認用のタスクが8件入ります。タスクが1件でもあるときは、何も登録しません。先にサーバーを1回起動し、表を作っておく必要があります。
+
+```sh
+docker compose exec -T db psql -U taskmanagement -d taskmanagement < dev/test-data.sql
+```
+
+## API
+
+サーバーを起動した状態で使います。結果はJSONで返ります。
+
+| 呼び出し先 | 内容 |
+| --- | --- |
+| `GET /api/lists` | 3つのリストと、それぞれのタスクを並び順どおりに返す |
+| `GET /api/tasks` | 条件に合うタスクを返す。条件は`keyword`（タイトルの文字）、`priority`（高・中・低）、`listId`（リスト番号）で、どれも省略できる |
+
+```sh
+curl http://localhost:8080/api/lists
+curl -G http://localhost:8080/api/tasks --data-urlencode "keyword=書く" --data-urlencode "priority=高"
+```
+
 ## テスト
 
 DBを起動した状態で、`backend`フォルダで実行します。
