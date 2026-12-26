@@ -1,0 +1,19 @@
+#!/bin/sh
+# mainへのプッシュと、形式に合わない名前のブランチのプッシュを止める
+while read -r local_ref local_sha remote_ref remote_sha; do
+  if [ "$remote_ref" = refs/heads/main ]; then
+    echo "中止：mainへは直接プッシュできません。プルリクエストを作ってください。" >&2
+    exit 1
+  fi
+
+  # ブランチの削除（送る側のハッシュがすべて0）と、タグは確認しない
+  case "$local_sha" in *[!0]*) ;; *) continue ;; esac
+  case "$remote_ref" in refs/heads/*) ;; *) continue ;; esac
+
+  branch=${remote_ref#refs/heads/}
+  if ! printf '%s\n' "$branch" | LC_ALL=C grep -Eq '^(feature|fix|docs|chore)/[1-9][0-9]*-[a-z0-9]+(-[a-z0-9]+)*$'; then
+    echo "中止：ブランチ名「${branch}」が形式に合っていません。" >&2
+    echo "形式：種類/イシュー番号-内容（種類はfeature・fix・docs・chore。例：feature/12-task-api）" >&2
+    exit 1
+  fi
+done

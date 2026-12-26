@@ -1,0 +1,44 @@
+name: PRのルール確認
+
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, reopened, synchronize, edited]
+
+permissions:
+  issues: read
+  pull-requests: read
+
+jobs:
+  # この名前は、mainのルールセットで必須のチェックとして指定している
+  pr-rules:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: ブランチ名、イシュー、PRの本文を確認する
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+          BRANCH: ${{ github.head_ref }}
+          LC_ALL: C.UTF-8
+        run: |
+          fail() { echo "::error::$1"; exit 1; }
+
+          pattern='^(feature|fix|docs|chore)/([1-9][0-9]*)-[a-z0-9]+(-[a-z0-9]+)*$'
+          [[ "$BRANCH" =~ $pattern ]] ||
+            fail "ブランチ名が形式に合っていません。例：feature/12-task-api"
+          number="${BASH_REMATCH[2]}"
+
+          kind=$(gh api "repos/$REPO/issues/$number" \
+            --jq 'if .pull_request then "pr" else .state end') ||
+            fail "イシュー #$number を確認できません。番号が正しいか見てください。"
+          [ "$kind" = open ] ||
+            fail "#$number は、開いているイシューではありません。"
+
+          # 再実行したときも、今の本文で確認する
+          body=$(gh api "repos/$REPO/pulls/$PR" --jq '.body // ""')
+          grep -Eq "(^|[^[:alnum:]])Closes #$number([^0-9]|$)" <<< "$body" ||
+            fail "PRの本文に「Closes #$number」を書いてください。"
+
+          echo "ルールどおりです（イシュー #$number）"
