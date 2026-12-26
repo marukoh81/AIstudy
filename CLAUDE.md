@@ -48,3 +48,23 @@ gh pr merge 番号 --merge --delete-branch
 - GitHub：`.github/workflows/pr-rules.yml`のチェックと、`main`のルールセット。
 
 ブランチ名の形式を変えるときは、`.githooks/`の2つのファイル、`pr-rules.yml`、この資料、READMEをそろえて直す。
+
+## サーバーの起動（必ず守る）
+
+動作確認などでサーバーを起動するときは、必ず`start-servers`スキルを使い、次のスクリプトで起動する。`./gradlew bootRun`や`npm run dev`は直接実行しない。
+
+```sh
+.claude/skills/start-servers/start.sh   # backend または frontend を付けると、片方だけ起動する
+```
+
+| サーバー | ポート |
+| --- | --- |
+| バックエンド | 8080 |
+| フロントエンド | 5173 |
+
+- **必ず上のポートで起動する。** 一時的な確認でも、別のポートでは起動しない。画面は8080番のAPIと通信するため、別のポートでは正しく動かない。
+- **ポートが使われていたら、使っているものを止めてから、同じポートで起動する。** このアプリ以外のものでも、確認せずに止めてよい。止めたものは、後でユーザーに伝える。
+- DBの5432番だけは例外とする。ほかのDBのデータを守るため、競合しても止めずに、ユーザーに確認する。
+- `application.properties`の`server.port`と、`vite.config.ts`の`port`・`strictPort`を変えない。
+
+別のポートを指定した起動は、`.claude/hooks/check-port.sh`が実行前に止める。このフックを避けたり、外したりしない。
