@@ -4,7 +4,7 @@
 
 ## 準備（最初の1回）
 
-必要なもの：Java 25、Docker Desktop
+必要なもの：Java 25、Node.js 26、Docker Desktop
 
 1. Java 25を使えるようにします（macOSでHomebrewを使う場合）。
 
@@ -24,7 +24,15 @@
 
    `.env`はGitHubに登録しません。パスワードはDBを最初に起動したときに決まり、後から`.env`だけを変えると接続できなくなります。
 
-3. 開発に参加する場合は、ルールを確認するGitフックを有効にします。リポジトリのフォルダで実行します。
+3. Node.js 26を入れ、画面側のライブラリを取得します。
+
+   ```sh
+   brew install node@26
+   cd frontend
+   npm ci
+   ```
+
+4. 開発に参加する場合は、ルールを確認するGitフックを有効にします。リポジトリのフォルダで実行します。
 
    ```sh
    git config core.hooksPath .githooks
@@ -41,9 +49,17 @@ docker compose up -d --wait   # DBを起動
 
 `Started BackendApplication`と表示されれば、DBへの接続も成功しています。
 
+続けて、別のターミナルを開き、`frontend`フォルダで画面を起動します。
+
+```sh
+npm run dev
+```
+
+ブラウザで http://localhost:5173 を開きます。画面からAPIへの通信は、サーバー（8080番）へ中継されます。
+
 ## 停止
 
-1. サーバーを動かしているターミナルで`Ctrl + C`を押します。
+1. 画面とサーバーを動かしているターミナルで、それぞれ`Ctrl + C`を押します。
 2. `backend`フォルダで`docker compose stop`を実行し、DBを止めます。
 
 `docker compose down`でもデータは残りますが、**`-v`を付けるとDBのデータがすべて消えます。**
@@ -84,6 +100,13 @@ DBを起動した状態で、`backend`フォルダで実行します。
 
 ```sh
 ./gradlew test
+```
+
+画面側は、`frontend`フォルダで実行します。
+
+```sh
+npm run lint    # コードの検査
+npm run build   # 型の確認とビルド
 ```
 
 ## 開発の進め方
