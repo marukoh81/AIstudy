@@ -10,7 +10,7 @@
 2. **ブランチを作る。** 最新の`origin/main`から、1つのイシューにつき1つ作る。
 3. **コミットしてプッシュする。** ユーザーに頼まれたときに行う。
 4. **プルリクエスト（PR）を作る。** ユーザーに頼まれたときに行う。本文に`Closes #イシュー番号`を書く。
-5. **マージする。** ユーザーに頼まれたときだけ行う。`pr-rules`のチェックが成功していることを先に確認する。
+5. **マージする。** ユーザーに頼まれたときだけ行う。`pr-rules`のチェックが成功していることを先に確認し、必ず`--delete-branch`を付けて、GitHubと手元の両方のブランチを削除する。
 
 ```sh
 gh issue create --title "タイトル" --label enhancement --body "目的、やること、完了条件、関連する要件"
@@ -18,6 +18,8 @@ git fetch origin
 git switch -c feature/12-task-api --no-track origin/main
 git push -u origin HEAD
 gh pr create --base main --title "タイトル" --body "Closes #12 と、変更内容、確認したこと"
+gh pr checks 番号
+gh pr merge 番号 --merge --delete-branch
 ```
 
 ### ブランチ名
