@@ -1,7 +1,7 @@
-import { cleanup, render, screen, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import App from './App'
-import type { Task, TaskList } from './types'
+import type { NewTask, Task, TaskList } from './types'
 
 const task = (id: number, listId: number, values: Partial<Task> = {}): Task => ({
   id,
@@ -32,6 +32,15 @@ const respond = (body: unknown, status = 200) =>
   vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify(body), { status })))
 
 const card = async (title: string) => (await screen.findByText(title)).closest('li')!
+
+// jsdomにはdialogを開閉する機能がないため、代わりの動きを入れる
+HTMLDialogElement.prototype.showModal = function () {
+  this.open = true
+}
+HTMLDialogElement.prototype.close = function () {
+  this.open = false
+  this.dispatchEvent(new Event('close'))
+}
 
 beforeEach(() => {
   // 日本時間では、世界標準時だと前日になる時刻。日付のずれも確認できる
@@ -101,4 +110,111 @@ test.each([
     'タスクを読み込めませんでした。サーバーが起動しているか確認し、画面を開き直してください。',
   )
   expect(screen.queryByText('読み込み中…')).toBeNull()
+})
+
+/** 一覧はLISTSを返し、登録はcreateの結果を返す。登録で送った内容は、戻り値の配列に入る */
+function stubCreate(create: (sent: NewTask) => Response) {
+  const sent: NewTask[] = []
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string, init?: RequestInit) => {
+      if (init?.method !== 'POST') return new Response(JSON.stringify(LISTS))
+      expect(url).toBe('/api/tasks')
+      const body = JSON.parse(String(init.body)) as NewTask
+      sent.push(body)
+      return create(body)
+    }),
+  )
+  return sent
+}
+
+const created = (sent: NewTask) => new Response(JSON.stringify({ ...sent, id: 100 }), { status: 201 })
+
+async function openDialog(listName: string) {
+  const column = await screen.findByRole('region', { name: listName })
+  fireEvent.click(within(column).getByRole('button', { name: '＋ タスクを追加' }))
+  return screen.getByRole('dialog', { name: 'タスクの追加' })
+}
+
+const input = (label: RegExp | string, value: string) =>
+  fireEvent.change(screen.getByLabelText(label), { target: { value } })
+const save = () => fireEvent.click(screen.getByRole('button', { name: '保存' }))
+
+test('タスクを登録すると、選んだリストの末尾に表示する', async () => {
+  const sent = stubCreate(created)
+  render(<App />)
+  await openDialog('未着手')
+
+  input(/タイトル/, ' 新しいタスク　')
+  input('説明文', '1行目\n2行目')
+  input('優先度', '高')
+  input('期限', '2026-12-31')
+  save()
+
+  await screen.findByText('新しいタスク')
+  expect(sent).toEqual([
+    { listId: 1, title: '新しいタスク', description: '1行目\n2行目', priority: '高', dueDate: '2026-12-31' },
+  ])
+  const column = screen.getByRole('region', { name: '未着手' })
+  expect(within(column).getAllByRole('listitem').at(-1)!.textContent).toContain('新しいタスク')
+  expect(within(column).getByText('5件')).toBeTruthy()
+  expect(screen.queryByRole('dialog')).toBeNull()
+})
+
+test('初期値は、優先度が中、期限なし、状態が押したリストになる', async () => {
+  const sent = stubCreate(created)
+  render(<App />)
+  await openDialog('進行中')
+  input(/タイトル/, 'タイトルだけ')
+  save()
+
+  await screen.findByText('タイトルだけ')
+  expect(sent).toEqual([{ listId: 2, title: 'タイトルだけ', description: '', priority: '中', dueDate: null }])
+})
+
+test.each([
+  [/タイトル/, ' 　', 'タイトルを入力してください'],
+  [/タイトル/, 'あ'.repeat(101), 'タイトルは100文字以内で入力してください'],
+  ['説明文', 'あ'.repeat(2001), '説明文は2,000文字以内で入力してください'],
+])('入力に誤りがあれば、送らずにメッセージを出す（%s）', async (label, value, message) => {
+  const sent = stubCreate(created)
+  render(<App />)
+  await openDialog('未着手')
+  input(/タイトル/, 'タイトル')
+  input(label, value)
+  save()
+
+  expect(screen.getByText(message)).toBeTruthy()
+  expect(document.activeElement).toBe(screen.getByLabelText(label))
+  expect(sent).toEqual([])
+})
+
+test('保存に失敗したら、入力を残してメッセージを出し、もう一度保存できる', async () => {
+  let status = 500
+  stubCreate((sent) => (status === 500 ? new Response('', { status }) : created(sent)))
+  render(<App />)
+  await openDialog('未着手')
+  input(/タイトル/, '残るタスク')
+  save()
+
+  await screen.findByText('保存できませんでした。サーバーが起動しているか確認してください。')
+  expect(screen.getByLabelText<HTMLInputElement>(/タイトル/).value).toBe('残るタスク')
+
+  status = 201
+  save()
+  await screen.findByText('残るタスク')
+  expect(screen.queryByRole('dialog')).toBeNull()
+})
+
+test('キャンセルすると、登録せずに入力を破棄する', async () => {
+  const sent = stubCreate(created)
+  render(<App />)
+  await openDialog('未着手')
+  input(/タイトル/, 'やめたタスク')
+  fireEvent.click(screen.getByRole('button', { name: 'キャンセル' }))
+  expect(screen.queryByRole('dialog')).toBeNull()
+
+  await openDialog('未着手')
+  expect(screen.getByLabelText<HTMLInputElement>(/タイトル/).value).toBe('')
+  expect(sent).toEqual([])
 })

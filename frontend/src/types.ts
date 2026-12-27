@@ -1,4 +1,4 @@
-// APIが返すデータの形。バックエンドのTaskListResponseとTaskResponseに合わせる
+// APIとやり取りするデータの形。バックエンドのTaskListResponse、TaskResponse、TaskCreateRequestに合わせる
 
 export type Task = {
   id: number
@@ -9,6 +9,9 @@ export type Task = {
   /** 「2026-12-24」の形。期限がないときはnull */
   dueDate: string | null
 }
+
+/** 登録するタスク。番号はDBが決める */
+export type NewTask = Omit<Task, 'id'>
 
 export type TaskList = {
   id: number
