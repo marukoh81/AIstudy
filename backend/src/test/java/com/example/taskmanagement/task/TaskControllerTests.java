@@ -305,7 +305,8 @@ class TaskControllerTests {
 	}
 
 	private ResultActions sort(long listId, String json) throws Exception {
-		return mockMvc.perform(post("/api/lists/{id}/sort", listId).contentType(MediaType.APPLICATION_JSON).content(json));
+		return mockMvc
+			.perform(post("/api/lists/{id}/sort", listId).contentType(MediaType.APPLICATION_JSON).content(json));
 	}
 
 	@Test

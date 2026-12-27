@@ -40,6 +40,7 @@ export function TaskDialog({ lists, task, initialListId, onSaved, onDeleted, onC
 
     const form = event.currentTarget
     const data = new FormData(form)
+    // oxlint-disable-next-line typescript/no-base-to-string -- ファイルの入力欄はなく、値は必ず文字列になる
     const text = (name: string) => String(data.get(name))
     const input: TaskInput = {
       listId: Number(text('listId')),

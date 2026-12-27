@@ -57,3 +57,7 @@ gh pr merge 番号 --merge --delete-branch
 - ポートが使われていたら、使っているものを止めて、同じポートで起動する。DBの5432番だけは止めずに、ユーザーに確認する。
 
 手順と詳しい決まりは[スキル](.claude/skills/start-servers/SKILL.md)に書く。別のポートを指定した起動は、`.claude/hooks/check-port.sh`が実行前に止める。このフックを避けたり、外したりしない。
+
+## 品質チェック
+
+品質の確認やレビューを頼まれたときと、コードを変えてPRを作る前は、`quality-check`スキルを使う。確認する観点と報告のしかたは[スキル](.claude/skills/quality-check/SKILL.md)に書く。

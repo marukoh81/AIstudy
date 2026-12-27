@@ -34,7 +34,7 @@
 
 各機能の完了条件は[機能要件](docs/機能要件.md)に、残りの作業は[イシューの一覧](https://github.com/marukoh81/AIstudy/issues)にあります。
 
-完成後の動きは、[mock/index.html](mock/index.html)をブラウザで開くと試せます。サーバーは不要で、開き直すと最初の状態に戻ります。
+画面の動きだけなら、見本の[mock/index.html](mock/index.html)をブラウザで開いても試せます。サーバーは不要で、開き直すと最初の状態に戻ります。
 
 ## 構成
 
@@ -51,7 +51,7 @@ flowchart LR
 
 ## 使っている技術
 
-2026年12月26日の時点で、実際に使っているバージョンです。
+2026年12月27日の時点で、実際に使っているバージョンです。
 
 | 分類 | 技術 | バージョン | 用途 |
 | --- | --- | --- | --- |
@@ -73,6 +73,9 @@ flowchart LR
 | | Testing Library（React用） | 16.3.3 | 画面の部品のテスト |
 | | jsdom | 31.3.0 | テスト用のブラウザ環境 |
 | | Oxlint | 1.99.0 | 画面側のコードの検査 |
+| | oxlint-tsgolint | 7.1.2000 | Oxlintで、型を使った検査をする |
+| | Checkstyle | 14.5.0 | サーバー側のコードの書き方の検査 |
+| | SpotBugs | 4.10.5 | サーバー側の、不具合になりやすい処理の検査 |
 | | JUnit | 6.1.3 | サーバー側の自動テスト |
 | 開発ツール | Git | 2.54.0 | バージョン管理 |
 
@@ -99,6 +102,7 @@ flowchart LR
 │   ├── src/main/java/        APIとDBの読み書き
 │   ├── src/main/resources/   設定と、表を作るSQL（db/migration/）
 │   ├── src/test/java/        自動テスト
+│   ├── config/               コードの検査の設定
 │   ├── dev/                  テストデータ
 │   └── compose.yaml          DBを動かすDockerの設定
 ├── frontend/                 画面（React）
@@ -108,7 +112,7 @@ flowchart LR
 │       └── utils/            期限の判定など
 ├── docs/                     要件と設計の資料
 ├── mock/                     動きを確かめるための画面の見本
-├── .claude/                  Claude Codeの設定と、起動用のスクリプト
+├── .claude/                  Claude Codeの設定と、起動・品質チェックのスキル
 ├── .githooks/                開発ルールを確かめるGitフック
 └── .github/                  イシューとPRのひな形、自動チェック
 ```
@@ -217,7 +221,7 @@ docker compose exec -T db psql -U taskmanagement -d taskmanagement < dev/test-da
 | --- | --- |
 | `GET /api/lists` | 3つのリストと、それぞれのタスクを並び順どおりに返す |
 | `GET /api/tasks` | 条件に合うタスクを返す。条件は`keyword`（タイトルの文字）、`priority`（高・中・低）、`listId`（リスト番号）で、どれも省略できる。値が誤っているときは、エラー（400）を返す |
-| `POST /api/tasks` | タスクをリストの末尾に登録し、登録した内容を返す（201）。送るJSONの項目は、`listId`（リスト番号）、`title`、`priority`（高・中・低）が必須で、`description`と`dueDate`（`2026-12-31`の形）は省略できる。値が誤っているときは、登録せずにエラー（400）を返す |
+| `POST /api/tasks` | タスクをリストの末尾に登録し、登録した内容を返す（201）。送るJSONの項目は、`listId`（リスト番号）、`title`、`priority`（高・中・低）が必須で、`description`と`dueDate`（`2026-12-31`の形）は省略できる。`title`の前後の空白は除く。値が誤っているときは、登録せずにエラー（400）を返す |
 | `PUT /api/tasks/{id}` | タスクの全項目を置き換え、更新した内容を返す。送る項目は登録と同じで、省略した`description`と`dueDate`は空になる。`listId`を変えると、そのリストの末尾へ移る。値が誤っているときは400、タスクがないときは404を返す |
 | `PUT /api/tasks/{id}/position` | タスクを、`listId`のリストにある`beforeId`のタスクの前へ移し、移したタスクを返す。`beforeId`が`null`なら末尾へ移す。エラーは更新と同じ |
 | `DELETE /api/tasks/{id}` | タスクをDBから完全に削除する（204）。元には戻せない。タスクがないときは404を返す |
@@ -234,16 +238,25 @@ curl http://localhost:8080/api/tasks -H "Content-Type: application/json" -d '{"l
 DBを起動した状態で、`backend`フォルダで実行します。
 
 ```sh
-./gradlew test
+./gradlew check   # コードの検査と自動テスト
+./gradlew test    # 自動テストだけ
+```
+
+コードの検査では、Checkstyle、SpotBugs、コンパイラの警告を調べ、問題が1つでもあれば失敗します。結果は`backend/build/reports/`にHTMLでも出ます。検査だけなら、DBを起動せずに次のコマンドで行えます。
+
+```sh
+./gradlew checkstyleMain checkstyleTest spotbugsMain
 ```
 
 画面側は、`frontend`フォルダで実行します。
 
 ```sh
 npm test        # 自動テスト（DBとサーバーの起動は不要）
-npm run lint    # コードの検査
+npm run lint    # コードの検査（警告だけでも失敗する）
 npm run build   # 型の確認とビルド
 ```
+
+検査ツールでは見つからない問題や、資料との食い違いを確かめる観点は、[品質チェックのスキル](.claude/skills/quality-check/SKILL.md)にまとめています。Claude Codeに「品質チェックして」と頼むと、この観点で確認します。
 
 ## 開発の進め方
 

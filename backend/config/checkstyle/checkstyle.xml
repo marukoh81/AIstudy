@@ -1,0 +1,67 @@
+<?xml version="1.0"?>
+<!DOCTYPE module PUBLIC "-//Checkstyle//DTD Checkstyle Configuration 1.3//EN"
+		"https://checkstyle.org/dtds/configuration_1_3.dtd">
+<!-- 今のコードの書き方（字下げはタブ、1行120文字まで）に合わせ、誤りやすい書き方を見つける -->
+<module name="Checker">
+	<property name="severity" value="error"/>
+	<property name="charset" value="UTF-8"/>
+	<property name="tabWidth" value="4"/>
+
+	<module name="NewlineAtEndOfFile"/>
+	<module name="LineLength">
+		<property name="fileExtensions" value="java"/>
+		<property name="max" value="120"/>
+		<!-- テストで送るJSONは、途中で改行しない -->
+		<property name="ignorePattern" value="^\s*\{&quot;"/>
+	</module>
+	<module name="RegexpSingleline">
+		<property name="format" value="\s+$"/>
+		<property name="message" value="行の終わりに空白があります。"/>
+	</module>
+	<module name="RegexpSingleline">
+		<property name="fileExtensions" value="java"/>
+		<property name="format" value="^( {2,}| [^*])"/>
+		<property name="message" value="字下げにはタブを使ってください。"/>
+	</module>
+
+	<module name="TreeWalker">
+		<!-- import -->
+		<module name="AvoidStarImport"/>
+		<module name="RedundantImport"/>
+		<module name="UnusedImports"/>
+
+		<!-- 名前 -->
+		<module name="ConstantName"/>
+		<module name="LocalVariableName"/>
+		<module name="MemberName"/>
+		<module name="PackageName"/>
+		<module name="ParameterName"/>
+		<module name="TypeName"/>
+
+		<!-- 書き方 -->
+		<module name="NeedBraces"/>
+		<module name="LeftCurly"/>
+		<module name="RightCurly"/>
+		<module name="ModifierOrder"/>
+		<module name="OneStatementPerLine"/>
+		<module name="MultipleVariableDeclarations"/>
+		<module name="UpperEll"/>
+		<module name="WhitespaceAround">
+			<property name="allowEmptyConstructors" value="true"/>
+			<property name="allowEmptyMethods" value="true"/>
+			<property name="allowEmptyTypes" value="true"/>
+		</module>
+
+		<!-- 誤りやすいコード -->
+		<module name="EmptyBlock">
+			<property name="option" value="text"/>
+		</module>
+		<module name="EmptyStatement"/>
+		<module name="EqualsHashCode"/>
+		<module name="FallThrough"/>
+		<module name="MissingSwitchDefault"/>
+		<module name="SimplifyBooleanExpression"/>
+		<module name="SimplifyBooleanReturn"/>
+		<module name="StringLiteralEquality"/>
+	</module>
+</module>

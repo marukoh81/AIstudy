@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- このアプリでは問題にならない指摘を除く。追加するときは、理由も書く -->
+<FindBugsFilter>
+	<!-- Springが渡す部品や、APIで返すだけのListを、コピーせずに持つ書き方を認める -->
+	<Match>
+		<Bug pattern="EI_EXPOSE_REP,EI_EXPOSE_REP2"/>
+	</Match>
+	<!-- 値はJPAがDBから入れるため、コードの中では代入しない -->
+	<Match>
+		<Class name="com.example.taskmanagement.task.TaskList"/>
+		<Bug pattern="UWF_UNWRITTEN_FIELD"/>
+	</Match>
+</FindBugsFilter>

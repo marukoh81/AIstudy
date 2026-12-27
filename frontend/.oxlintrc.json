@@ -1,8 +1,24 @@
 {
   "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["react", "typescript", "oxc"],
+  "plugins": ["react", "typescript", "oxc", "unicorn", "import", "promise", "jsx-a11y", "vitest"],
+  // typeAware：TypeScriptの型も使って調べる。denyWarnings：警告だけでも失敗にする
+  "options": { "typeAware": true, "denyWarnings": true },
+  "categories": { "correctness": "error" },
   "rules": {
+    "eqeqeq": "error",
     "react/rules-of-hooks": "error",
-    "react/only-export-components": ["warn", { "allowConstantExport": true }]
-  }
+    "react/exhaustive-deps": "error",
+    "react/only-export-components": ["error", { "allowConstantExport": true }],
+    "typescript/no-explicit-any": "error",
+    "typescript/no-floating-promises": "error",
+    // onSubmitなどに非同期の関数を渡すのは、Reactの普通の書き方なので認める
+    "typescript/no-misused-promises": ["error", { "checksVoidReturn": { "attributes": false } }]
+  },
+  "overrides": [
+    {
+      "files": ["**/*.test.tsx"],
+      // 送った内容（文字列とわかっているもの）をString()で読むのを認める
+      "rules": { "typescript/no-base-to-string": "off" }
+    }
+  ]
 }
