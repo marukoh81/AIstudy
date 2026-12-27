@@ -1,12 +1,17 @@
 import { useEffect, useState } from 'react'
-import { fetchLists } from './api/lists'
+import { fetchLists, sortList } from './api/lists'
+import { saveTaskPosition } from './api/tasks'
 import { Board } from './components/Board'
-import type { Task, TaskList } from './types'
+import type { SortKey, Task, TaskList, TaskPosition } from './types'
+import { getPosition, moveTask } from './utils/taskPosition'
 
 export default function App() {
   // 読み込みが終わるまではnull
   const [lists, setLists] = useState<TaskList[] | null>(null)
   const [failed, setFailed] = useState(false)
+  // 移動や並べ替えを保存している間はtrue。順番の変更が重ならないよう、次の操作を受け付けない
+  const [saving, setSaving] = useState(false)
+  const [saveFailed, setSaveFailed] = useState(false)
 
   useEffect(() => {
     const controller = new AbortController()
@@ -19,12 +24,51 @@ export default function App() {
     return () => controller.abort()
   }, [])
 
-  /** 登録されたタスクを、入れたリストの末尾に加える */
-  function handleTaskCreated(task: Task) {
+  /** 保存されたタスクを一覧に反映する。新しく入ったリストでは末尾に加え、同じリストなら位置を変えない */
+  function handleTaskSaved(saved: Task) {
+    setSaveFailed(false)
     setLists(
       (current) =>
-        current?.map((list) => (list.id === task.listId ? { ...list, tasks: [...list.tasks, task] } : list)) ?? null,
+        current?.map((list) => {
+          const others = list.tasks.filter((task) => task.id !== saved.id)
+          if (list.id !== saved.listId) return { ...list, tasks: others }
+          if (others.length === list.tasks.length) return { ...list, tasks: [...others, saved] }
+          return { ...list, tasks: list.tasks.map((task) => (task.id === saved.id ? saved : task)) }
+        }) ?? null,
     )
+  }
+
+  /** 先に画面のカードを移してから保存し、失敗したら元の位置に戻す */
+  async function handleTaskMoved(task: Task, position: TaskPosition) {
+    if (lists === null) return
+    const original = getPosition(lists, task)
+    if (position.listId === original.listId && position.beforeId === original.beforeId) return
+
+    setLists((current) => current && moveTask(current, task, position))
+    setSaving(true)
+    setSaveFailed(false)
+    try {
+      await saveTaskPosition(task.id, position)
+    } catch {
+      setLists((current) => current && moveTask(current, task, original))
+      setSaveFailed(true)
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  async function handleSort(listId: number, key: SortKey) {
+    if (saving) return
+    setSaving(true)
+    setSaveFailed(false)
+    try {
+      const sorted = await sortList(listId, key)
+      setLists((current) => current?.map((list) => (list.id === listId ? sorted : list)) ?? null)
+    } catch {
+      setSaveFailed(true)
+    } finally {
+      setSaving(false)
+    }
   }
 
   return (
@@ -39,7 +83,20 @@ export default function App() {
       ) : lists === null ? (
         <p className="px-8 text-sub">読み込み中…</p>
       ) : (
-        <Board lists={lists} onTaskCreated={handleTaskCreated} />
+        <>
+          {saveFailed && (
+            <p role="alert" className="mx-8 mb-4 rounded-md bg-overdue px-4 py-2.5 text-overdue-text">
+              保存できませんでした。サーバーが起動しているか確認してください。
+            </p>
+          )}
+          <Board
+            lists={lists}
+            movable={!saving}
+            onTaskSaved={handleTaskSaved}
+            onTaskMoved={handleTaskMoved}
+            onSort={handleSort}
+          />
+        </>
       )}
     </div>
   )

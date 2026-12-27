@@ -47,6 +47,19 @@ public class Task {
 		this.position = position;
 	}
 
+	/** 利用者が入力する項目を、すべて置き換える。リストを変えるときは{@link #moveTo}を使う。 */
+	public void update(String title, String description, String priority, LocalDate dueDate) {
+		this.title = title;
+		this.description = description;
+		this.priority = priority;
+		this.dueDate = dueDate;
+	}
+
+	public void moveTo(TaskList list, int position) {
+		this.list = list;
+		this.position = position;
+	}
+
 	public Long getId() {
 		return id;
 	}

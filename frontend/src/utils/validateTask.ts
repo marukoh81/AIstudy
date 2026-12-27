@@ -1,4 +1,4 @@
-import type { NewTask } from '../types'
+import type { TaskInput } from '../types'
 
 export type TaskErrors = { title?: string; description?: string }
 
@@ -6,7 +6,7 @@ export type TaskErrors = { title?: string; description?: string }
 const countCharacters = (text: string) => [...text].length
 
 /** 入力を確かめ、誤りのある項目のメッセージを返す。誤りがなければ空になる */
-export function validateTask({ title, description }: NewTask): TaskErrors {
+export function validateTask({ title, description }: TaskInput): TaskErrors {
   const errors: TaskErrors = {}
   if (title === '') errors.title = 'タイトルを入力してください'
   else if (countCharacters(title) > 100) errors.title = 'タイトルは100文字以内で入力してください'

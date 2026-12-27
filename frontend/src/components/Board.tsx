@@ -1,28 +1,91 @@
-import { useState } from 'react'
-import type { Task, TaskList } from '../types'
+import {
+  DndContext,
+  type DragEndEvent,
+  DragOverlay,
+  PointerSensor,
+  useSensor,
+  useSensors,
+} from '@dnd-kit/core'
+import { useEffect, useRef, useState } from 'react'
+import type { SortKey, Task, TaskList, TaskPosition } from '../types'
+import { getCardId } from '../utils/cardId'
+import { findDropTarget } from '../utils/dropPosition'
+import { DraggedCard } from './TaskCard'
 import { TaskDialog } from './TaskDialog'
 import { TaskListColumn } from './TaskListColumn'
 
-type Props = {
-  lists: TaskList[]
-  onTaskCreated: (task: Task) => void
+// 標準では英語の読み上げが入る。ドラッグはマウス専用で、キーボードでは編集画面から移すため、読み上げない
+const NO_ANNOUNCEMENTS = {
+  onDragStart: () => undefined,
+  onDragOver: () => undefined,
+  onDragEnd: () => undefined,
+  onDragCancel: () => undefined,
 }
 
-export function Board({ lists, onTaskCreated }: Props) {
-  // 「＋ タスクを追加」を押したリストの番号。追加画面を閉じている間はnull
-  const [addingListId, setAddingListId] = useState<number | null>(null)
+type Props = {
+  lists: TaskList[]
+  /** 移動や並べ替えを保存している間はfalse */
+  movable: boolean
+  onTaskSaved: (task: Task) => void
+  onTaskMoved: (task: Task, position: TaskPosition) => void
+  onSort: (listId: number, key: SortKey) => Promise<void>
+}
+
+export function Board({ lists, movable, onTaskSaved, onTaskMoved, onSort }: Props) {
+  // 編集画面で開いているもの。taskがnullのときは追加。閉じている間は全体がnull
+  const [opened, setOpened] = useState<{ task: Task | null; listId: number } | null>(null)
+  const editedId = useRef<number | null>(null)
+  const [dragged, setDragged] = useState<Task | null>(null)
+  // 少し動かすまではドラッグとせず、クリックで編集画面を開けるようにする
+  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 5 } }))
+
+  function handleDragEnd({ active, over }: DragEndEvent) {
+    setDragged(null)
+    // リストの外でドロップしたときは、元の位置のままにする
+    if (over) onTaskMoved(active.data.current!.task as Task, over.data.current as TaskPosition)
+  }
+
+  function handleSaved(saved: Task) {
+    if (opened?.task) editedId.current = saved.id
+    onTaskSaved(saved)
+  }
+
+  // 別のリストへ移ったカードは作り直されるため、編集画面を閉じた後に、移った先のカードへフォーカスを戻す
+  useEffect(() => {
+    if (opened !== null || editedId.current === null) return
+    document.getElementById(getCardId(editedId.current))?.focus()
+    editedId.current = null
+  }, [opened])
 
   return (
     <main className="grid min-h-0 flex-1 grid-cols-3 grid-rows-[minmax(0,1fr)] items-start gap-5 px-8 pb-6">
-      {lists.map((list) => (
-        <TaskListColumn key={list.id} list={list} onAdd={() => setAddingListId(list.id)} />
-      ))}
-      {addingListId !== null && (
+      <DndContext
+        sensors={sensors}
+        collisionDetection={findDropTarget}
+        accessibility={{ announcements: NO_ANNOUNCEMENTS }}
+        onDragStart={({ active }) => setDragged(active.data.current!.task as Task)}
+        onDragEnd={handleDragEnd}
+        onDragCancel={() => setDragged(null)}
+      >
+        {lists.map((list) => (
+          <TaskListColumn
+            key={list.id}
+            list={list}
+            movable={movable}
+            onSort={(key) => onSort(list.id, key)}
+            onAdd={() => setOpened({ task: null, listId: list.id })}
+            onEdit={(task) => setOpened({ task, listId: list.id })}
+          />
+        ))}
+        <DragOverlay dropAnimation={null}>{dragged && <DraggedCard task={dragged} />}</DragOverlay>
+      </DndContext>
+      {opened !== null && (
         <TaskDialog
           lists={lists}
-          initialListId={addingListId}
-          onSaved={onTaskCreated}
-          onClose={() => setAddingListId(null)}
+          task={opened.task}
+          initialListId={opened.listId}
+          onSaved={handleSaved}
+          onClose={() => setOpened(null)}
         />
       )}
     </main>
