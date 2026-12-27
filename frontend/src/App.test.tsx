@@ -414,6 +414,54 @@ describe('ドラッグ&ドロップ', () => {
   })
 })
 
+/** 一覧はすぐに返し、変更はfinishを呼ぶまで応えない */
+function stubPending() {
+  let finish: (response: Response) => void = () => {}
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (_: string, init?: RequestInit) => {
+      if (init?.method === undefined) return new Response(JSON.stringify(LISTS))
+      return new Promise<Response>((resolve) => {
+        finish = resolve
+      })
+    }),
+  )
+  return (response: Response) => act(async () => finish(response))
+}
+
+function expectDialogsBlocked() {
+  fireEvent.click(screen.getByRole('button', { name: '明日のタスク' }))
+  expect(screen.queryByRole('dialog')).toBeNull()
+  fireEvent.click(screen.getAllByRole('button', { name: '＋ タスクを追加' })[0])
+  expect(screen.queryByRole('dialog')).toBeNull()
+}
+
+// 保存の結果が後から届いて、編集、追加、削除した内容を古い内容で上書きするのを防ぐ
+test('並べ替えを保存している間は、編集画面を開かない', async () => {
+  const finish = stubPending()
+  render(<App />)
+  fireEvent.click(await screen.findByRole('button', { name: '未着手を期限順に並べ替え' }))
+  expectDialogsBlocked()
+
+  await finish(new Response(JSON.stringify(LISTS[0])))
+  expect(await openCard('明日のタスク')).toBeTruthy()
+})
+
+test('移動を保存している間は、編集画面を開かず、失敗したら元に戻してから開ける', async () => {
+  stubLayout()
+  const finish = stubPending()
+  render(<App />)
+  await drag('今日のタスク', 210, 55)
+  // dnd-kitがドラッグの直後にクリックを止める時間が過ぎるまで待つ
+  await act(() => new Promise((resolve) => setTimeout(resolve, 100)))
+  expectDialogsBlocked()
+
+  await finish(new Response('', { status: 500 }))
+  expect(titlesIn('未着手')).toEqual(INITIAL)
+  await openCard('今日のタスク')
+  vi.restoreAllMocks()
+})
+
 /** 並べ替えには、そのリストを逆順にして応える。送った先と内容は、戻り値の配列に入る */
 function stubSort(status = 200) {
   const sent: { url: string; body: unknown }[] = []

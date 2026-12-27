@@ -9,7 +9,7 @@ export default function App() {
   // 読み込みが終わるまではnull
   const [lists, setLists] = useState<TaskList[] | null>(null)
   const [failed, setFailed] = useState(false)
-  // 移動や並べ替えを保存している間はtrue。順番の変更が重ならないよう、次の操作を受け付けない
+  // 移動や並べ替えを保存している間はtrue。変更が重ならないよう、次の操作を受け付けない
   const [saving, setSaving] = useState(false)
   const [saveFailed, setSaveFailed] = useState(false)
 

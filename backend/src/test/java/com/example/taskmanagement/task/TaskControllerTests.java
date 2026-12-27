@@ -128,6 +128,10 @@ class TaskControllerTests {
 		search("listId", "abc").andExpect(status().isBadRequest());
 		search("keyword", "あ".repeat(101)).andExpect(status().isBadRequest());
 		search("keyword", "あ".repeat(100)).andExpect(status().isOk());
+		// 登録と同じく、制御文字は断り、絵文字は1文字と数える
+		search("keyword", "a\0b").andExpect(status().isBadRequest());
+		search("keyword", "😀".repeat(100)).andExpect(status().isOk());
+		search("keyword", "😀".repeat(101)).andExpect(status().isBadRequest());
 	}
 
 	private ResultActions create(String json) throws Exception {
@@ -180,6 +184,27 @@ class TaskControllerTests {
 		createWithTexts("😀".repeat(100), "😀".repeat(2000)).andExpect(status().isCreated());
 		createWithTexts("あ".repeat(101), "").andExpect(status().isBadRequest());
 		createWithTexts("あ", "あ".repeat(2001)).andExpect(status().isBadRequest());
+	}
+
+	@ParameterizedTest
+	@ValueSource(strings = { "0001-01-01", "9999-12-31" })
+	void 期限は西暦1年から9999年まで登録できる(String dueDate) throws Exception {
+		create("""
+				{"listId": 3, "title": "期限の確認", "priority": "中", "dueDate": "%s"}
+				""".formatted(dueDate)).andExpect(status().isCreated());
+		search("listId", "3").andExpect(jsonPath("$[0].dueDate").value(dueDate));
+	}
+
+	@ParameterizedTest
+	@ValueSource(strings = { "0000-12-31", "-0001-01-01", "+10000-01-01", "+999999999-12-31" })
+	void 範囲の外の期限には400を返し_保存しない(String dueDate) throws Exception {
+		String json = """
+				{"listId": 1, "title": "本を買う", "priority": "中", "dueDate": "%s"}
+				""".formatted(dueDate);
+		create(json).andExpect(status().isBadRequest());
+		update(idOf("本を買う"), json).andExpect(status().isBadRequest());
+		search().andExpect(jsonPath("$", hasSize(4)));
+		search("keyword", "本を買う").andExpect(jsonPath("$[0].dueDate").value((Object) null));
 	}
 
 	@ParameterizedTest
@@ -305,7 +330,8 @@ class TaskControllerTests {
 	}
 
 	private ResultActions sort(long listId, String json) throws Exception {
-		return mockMvc.perform(post("/api/lists/{id}/sort", listId).contentType(MediaType.APPLICATION_JSON).content(json));
+		return mockMvc
+			.perform(post("/api/lists/{id}/sort", listId).contentType(MediaType.APPLICATION_JSON).content(json));
 	}
 
 	@Test

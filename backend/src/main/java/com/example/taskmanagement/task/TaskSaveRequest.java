@@ -2,6 +2,7 @@ package com.example.taskmanagement.task;
 
 import java.time.LocalDate;
 
+import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
@@ -22,6 +23,12 @@ public record TaskSaveRequest(
 	public TaskSaveRequest {
 		title = title == null ? null : title.strip();
 		description = description == null ? "" : description;
+	}
+
+	/** 期限は「2026-12-31」の形で表せる、西暦1年から9999年までにする。 */
+	@AssertTrue
+	public boolean isDueDateInRange() {
+		return dueDate == null || (dueDate.getYear() >= 1 && dueDate.getYear() <= 9999);
 	}
 
 }

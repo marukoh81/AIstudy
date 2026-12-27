@@ -3,6 +3,7 @@ import type { TaskInput } from '../types'
 export type TaskErrors = { title?: string; description?: string }
 
 // サーバーと同じく、絵文字も1文字と数える
+// oxlint-disable-next-line typescript/no-misused-spread -- 絵文字などを1文字に分けるために、あえて使う
 const countCharacters = (text: string) => [...text].length
 
 /** 入力を確かめ、誤りのある項目のメッセージを返す。誤りがなければ空になる */
