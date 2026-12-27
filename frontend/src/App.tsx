@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { fetchLists } from './api/lists'
 import { Board } from './components/Board'
-import type { TaskList } from './types'
+import type { Task, TaskList } from './types'
 
 export default function App() {
   // 読み込みが終わるまではnull
@@ -19,6 +19,14 @@ export default function App() {
     return () => controller.abort()
   }, [])
 
+  /** 登録されたタスクを、入れたリストの末尾に加える */
+  function handleTaskCreated(task: Task) {
+    setLists(
+      (current) =>
+        current?.map((list) => (list.id === task.listId ? { ...list, tasks: [...list.tasks, task] } : list)) ?? null,
+    )
+  }
+
   return (
     <div className="flex h-screen flex-col">
       <header className="px-8 py-4">
@@ -31,7 +39,7 @@ export default function App() {
       ) : lists === null ? (
         <p className="px-8 text-sub">読み込み中…</p>
       ) : (
-        <Board lists={lists} />
+        <Board lists={lists} onTaskCreated={handleTaskCreated} />
       )}
     </div>
   )

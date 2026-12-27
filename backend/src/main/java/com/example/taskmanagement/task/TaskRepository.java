@@ -23,4 +23,8 @@ public interface TaskRepository extends JpaRepository<Task, Long> {
 	List<Task> search(@Param("keyword") String keyword, @Param("priority") String priority,
 			@Param("listId") Long listId);
 
+	/** リストの中で最も後ろの順番を返す。タスクがなければ0。 */
+	@Query("select coalesce(max(t.position), 0) from Task t where t.list.id = :listId")
+	int findMaxPosition(@Param("listId") Long listId);
+
 }

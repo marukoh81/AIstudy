@@ -1,9 +1,11 @@
 package com.example.taskmanagement.task;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.empty;
 import static org.hamcrest.Matchers.hasSize;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -11,9 +13,12 @@ import java.time.LocalDate;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
@@ -121,6 +126,75 @@ class TaskControllerTests {
 		search("listId", "abc").andExpect(status().isBadRequest());
 		search("keyword", "あ".repeat(101)).andExpect(status().isBadRequest());
 		search("keyword", "あ".repeat(100)).andExpect(status().isOk());
+	}
+
+	private ResultActions create(String json) throws Exception {
+		return mockMvc.perform(post("/api/tasks").contentType(MediaType.APPLICATION_JSON).content(json));
+	}
+
+	private ResultActions createWithTexts(String title, String description) throws Exception {
+		return create("""
+				{"listId": 1, "title": "%s", "description": "%s", "priority": "中", "dueDate": null}
+				""".formatted(title, description));
+	}
+
+	@Test
+	void 登録したタスクを返し_リストの末尾に入れる() throws Exception {
+		create("""
+				{"listId": 1, "title": " 部屋を片付ける　", "description": "1行目\\n2行目", "priority": "低", "dueDate": "2026-12-31"}
+				""").andExpect(status().isCreated())
+			.andExpect(jsonPath("$.id").isNumber())
+			.andExpect(jsonPath("$.listId").value(1))
+			.andExpect(jsonPath("$.title").value("部屋を片付ける"))
+			.andExpect(jsonPath("$.description").value("1行目\n2行目"))
+			.andExpect(jsonPath("$.priority").value("低"))
+			.andExpect(jsonPath("$.dueDate").value("2026-12-31"));
+
+		search("listId", "1")
+			.andExpect(jsonPath("$[*].title", contains("レポートを書く", "本を買う", "達成率100%にする", "部屋を片付ける")));
+		assertThat(jdbc.queryForObject("SELECT position FROM tasks WHERE title = '部屋を片付ける'", Integer.class))
+			.isEqualTo(4);
+	}
+
+	@Test
+	void 空のリストにも登録でき_説明文と期限は省略できる() throws Exception {
+		create("""
+				{"listId": 3, "title": "終わったこと", "priority": "中"}
+				""").andExpect(status().isCreated())
+			.andExpect(jsonPath("$.description").value(""))
+			.andExpect(jsonPath("$.dueDate").value((Object) null));
+		search("listId", "3").andExpect(jsonPath("$[*].title", contains("終わったこと")));
+	}
+
+	@Test
+	void SQLやHTMLも文字のまま登録する() throws Exception {
+		createWithTexts("'; DROP TABLE tasks; --", "<b>太字</b>").andExpect(status().isCreated());
+		search("keyword", "DROP TABLE").andExpect(jsonPath("$[0].title").value("'; DROP TABLE tasks; --"))
+			.andExpect(jsonPath("$[0].description").value("<b>太字</b>"));
+	}
+
+	@Test
+	void 文字数は上限まで登録でき_絵文字も1文字と数える() throws Exception {
+		createWithTexts("😀".repeat(100), "😀".repeat(2000)).andExpect(status().isCreated());
+		createWithTexts("あ".repeat(101), "").andExpect(status().isBadRequest());
+		createWithTexts("あ", "あ".repeat(2001)).andExpect(status().isBadRequest());
+	}
+
+	@ParameterizedTest
+	@ValueSource(strings = {
+			"{\"listId\": 1, \"priority\": \"中\"}",
+			"{\"listId\": 1, \"title\": \"\", \"priority\": \"中\"}",
+			"{\"listId\": 1, \"title\": \" 　\", \"priority\": \"中\"}",
+			"{\"listId\": 1, \"title\": \"a\\u0000b\", \"priority\": \"中\"}",
+			"{\"listId\": 1, \"title\": \"a\"}",
+			"{\"listId\": 1, \"title\": \"a\", \"priority\": \"最高\"}",
+			"{\"title\": \"a\", \"priority\": \"中\"}",
+			"{\"listId\": 99, \"title\": \"a\", \"priority\": \"中\"}",
+			"{\"listId\": 1, \"title\": \"a\", \"priority\": \"中\", \"dueDate\": \"2026-02-30\"}",
+			"{" })
+	void 誤った入力には400を返し_保存しない(String json) throws Exception {
+		create(json).andExpect(status().isBadRequest());
+		search().andExpect(jsonPath("$", hasSize(4)));
 	}
 
 }

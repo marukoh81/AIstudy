@@ -38,6 +38,15 @@ public class Task {
 	protected Task() {
 	}
 
+	public Task(TaskList list, String title, String description, String priority, LocalDate dueDate, int position) {
+		this.list = list;
+		this.title = title;
+		this.description = description;
+		this.priority = priority;
+		this.dueDate = dueDate;
+		this.position = position;
+	}
+
 	public Long getId() {
 		return id;
 	}

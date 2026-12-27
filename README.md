@@ -20,15 +20,16 @@
 
 ## 機能と進み具合
 
-2026年12月26日の時点では、タスクの一覧を画面で見ることと、APIでの検索ができます。画面からの追加や変更は、これから作ります。
+2026年12月27日の時点では、画面でタスクの一覧を見ることと新しく登録すること、APIで検索することができます。画面からの編集、削除、移動は、これから作ります。
 
 | 番号 | 機能 | 状況 |
 | --- | --- | --- |
 | F-01 | 「未着手」「進行中」「完了」の3つのリストに、タスクと件数を表示する | 完成 |
-| F-02〜F-04 | タスクを追加・編集・削除する | 未着手（[#9](https://github.com/marukoh81/AIstudy/issues/9)、[#13](https://github.com/marukoh81/AIstudy/issues/13)） |
+| F-02 | タスクを追加する | 完成 |
+| F-03、F-04 | タスクを編集・削除する | 未着手（[#9](https://github.com/marukoh81/AIstudy/issues/9)、[#13](https://github.com/marukoh81/AIstudy/issues/13)） |
 | F-05、F-06 | ドラッグ&ドロップなどで、タスクを移動・並べ替えする | 未着手（[#10](https://github.com/marukoh81/AIstudy/issues/10)、[#13](https://github.com/marukoh81/AIstudy/issues/13)、[#14](https://github.com/marukoh81/AIstudy/issues/14)） |
 | F-07 | 期限切れを赤、当日を黄色で強調する | 完成 |
-| F-08 | 変更をDBへ自動で保存する | DBと表は完成。保存の処理は、F-02〜F-06と一緒に作る |
+| F-08 | 変更をDBへ自動で保存する | 追加の保存は完成。ほかの変更の保存は、F-03〜F-06、F-09と一緒に作る |
 | F-09 | ボタンで優先度順・期限順に並べ替える | 未着手（[#15](https://github.com/marukoh81/AIstudy/issues/15)） |
 | F-10 | タイトルの文字、優先度、リストで検索する（APIのみ） | 完成 |
 
@@ -211,16 +212,18 @@ docker compose exec -T db psql -U taskmanagement -d taskmanagement < dev/test-da
 
 ## API
 
-サーバーを起動した状態で使います。結果はJSONで返ります。今あるのは、読み取り用の2つです。
+サーバーを起動した状態で使います。結果はJSONで返ります。
 
 | 呼び出し先 | 内容 |
 | --- | --- |
 | `GET /api/lists` | 3つのリストと、それぞれのタスクを並び順どおりに返す |
 | `GET /api/tasks` | 条件に合うタスクを返す。条件は`keyword`（タイトルの文字）、`priority`（高・中・低）、`listId`（リスト番号）で、どれも省略できる。値が誤っているときは、エラー（400）を返す |
+| `POST /api/tasks` | タスクをリストの末尾に登録し、登録した内容を返す（201）。送るJSONの項目は、`listId`（リスト番号）、`title`、`priority`（高・中・低）が必須で、`description`と`dueDate`（`2026-12-31`の形）は省略できる。値が誤っているときは、登録せずにエラー（400）を返す |
 
 ```sh
 curl http://localhost:8080/api/lists
 curl -G http://localhost:8080/api/tasks --data-urlencode "keyword=書く" --data-urlencode "priority=高"
+curl http://localhost:8080/api/tasks -H "Content-Type: application/json" -d '{"listId": 1, "title": "本を読む", "priority": "中"}'
 ```
 
 ## テスト
