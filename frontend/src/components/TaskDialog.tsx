@@ -50,11 +50,13 @@ export function TaskDialog({ lists, task, initialListId, onSaved, onDeleted, onC
       dueDate: text('dueDate') || null,
     }
 
-    const found = validateTask(input)
+    // 入力が途中の日付や、存在しない日付では、値が空になる。期限なしとして保存しないよう、入力欄の状態も確かめる
+    const dueDateValid = form.querySelector<HTMLInputElement>('[name="dueDate"]')?.validity.valid ?? true
+    const found = validateTask(input, dueDateValid)
     setErrors(found)
     setFailure(null)
-    const invalidName = found.title ? 'title' : found.description ? 'description' : null
-    if (invalidName !== null) {
+    const invalidName = (['title', 'description', 'dueDate'] as const).find((name) => found[name] !== undefined)
+    if (invalidName !== undefined) {
       form.querySelector<HTMLElement>(`[name="${invalidName}"]`)?.focus()
       return
     }
@@ -156,8 +158,13 @@ export function TaskDialog({ lists, task, initialListId, onSaved, onDeleted, onC
                 type="date"
                 max="9999-12-31"
                 defaultValue={task?.dueDate ?? ''}
+                aria-invalid={errors.dueDate !== undefined}
+                aria-describedby="due-error"
                 className={`${INPUT} h-[42px]`}
               />
+              <p id="due-error" role="alert" className={ERROR}>
+                {errors.dueDate}
+              </p>
             </div>
             <div>
               <label htmlFor="task-list" className={LABEL}>
