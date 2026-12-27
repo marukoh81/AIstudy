@@ -189,6 +189,27 @@ test.each([
   expect(sent).toEqual([])
 })
 
+test('期限の入力が途中なら、期限なしにせずメッセージを出し、直すと保存できる', async () => {
+  const sent = stubUpdate()
+  render(<App />)
+  await openCard('今日のタスク')
+  // jsdomは途中までの日付を入力できないため、Chromeと同じ状態（値は空で、badInputがtrue）にする
+  const due = screen.getByLabelText<HTMLInputElement>('期限')
+  input('期限', '')
+  const validity = vi.spyOn(due, 'validity', 'get').mockReturnValue({ valid: false, badInput: true } as ValidityState)
+  save()
+
+  expect(screen.getByText('期限は正しい日付を入力してください')).toBeTruthy()
+  expect(document.activeElement).toBe(due)
+  expect(sent).toEqual([])
+
+  validity.mockRestore()
+  input('期限', '2026-12-31')
+  save()
+  await vi.waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  expect(sent.map(({ body }) => body.dueDate)).toEqual(['2026-12-31'])
+})
+
 test('保存に失敗したら、入力を残してメッセージを出し、もう一度保存できる', async () => {
   let status = 500
   stubCreate((sent) => (status === 500 ? new Response('', { status }) : created(sent)))
