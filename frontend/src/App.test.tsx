@@ -1,5 +1,5 @@
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
-import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
+import { afterAll, afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import App from './App'
 import type { Task, TaskInput, TaskList } from './types'
 
@@ -356,6 +356,8 @@ describe('ドラッグ&ドロップ', () => {
   afterEach(() => {
     vi.restoreAllMocks()
   })
+  // dnd-kitはドラッグの直後50ミリ秒間クリックを止めるため、次のテストのクリックに影響しないよう待つ
+  afterAll(() => new Promise((resolve) => setTimeout(resolve, 100)))
 
   test.each([
     ['別のリストの途中', '今日のタスク', 210, 55, 3, 3, '完了', ['今日のタスク', '終わったタスク']],
@@ -447,4 +449,70 @@ test('並べ替えの保存に失敗したら、並び順を変えずにメッ�
     '保存できませんでした。サーバーが起動しているか確認してください。',
   )
   expect(titlesIn('未着手')).toEqual(INITIAL)
+})
+
+/** 一覧はLISTSを返し、削除はstatusで応える。削除で送った先は、戻り値の配列に入る */
+function stubDelete(status = 204) {
+  const sent: string[] = []
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string, init?: RequestInit) => {
+      if (init?.method !== 'DELETE') return new Response(JSON.stringify(LISTS))
+      sent.push(url)
+      return new Response(null, { status })
+    }),
+  )
+  return sent
+}
+
+async function openConfirm(title: string) {
+  await openCard(title)
+  fireEvent.click(screen.getByRole('button', { name: '削除' }))
+  return screen.getByRole('alertdialog', { name: `「${title}」を削除しますか？ 元には戻せません。` })
+}
+
+// 404は、ほかのタブですでに削除されていた場合
+test.each([204, 404])('確認で「OK」を押すと、タスクを削除して一覧から消す（HTTP %d）', async (status) => {
+  const sent = stubDelete(status)
+  render(<App />)
+  const confirm = await openConfirm('今日のタスク')
+  expect(sent).toEqual([])
+  fireEvent.click(within(confirm).getByRole('button', { name: 'OK' }))
+
+  await vi.waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  expect(sent).toEqual(['/api/tasks/2'])
+  expect(titlesIn('未着手')).toEqual(['期限切れのタスク', '明日のタスク', '<b>太字</b>'])
+  const column = screen.getByRole('region', { name: '未着手' })
+  expect(document.activeElement).toBe(within(column).getByRole('button', { name: '＋ タスクを追加' }))
+})
+
+test('確認で「キャンセル」を押すと、削除せずに入力中の編集画面へ戻る', async () => {
+  const sent = stubDelete()
+  render(<App />)
+  await openCard('今日のタスク')
+  input(/タイトル/, '入力中')
+  fireEvent.click(screen.getByRole('button', { name: '削除' }))
+  fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'キャンセル' }))
+
+  expect(screen.queryByRole('alertdialog')).toBeNull()
+  expect(valueOf(/タイトル/)).toBe('入力中')
+  expect(sent).toEqual([])
+  expect(titlesIn('未着手')).toEqual(INITIAL)
+})
+
+test('削除に失敗したら、タスクと編集画面を残してメッセージを出す', async () => {
+  stubDelete(500)
+  render(<App />)
+  const confirm = await openConfirm('今日のタスク')
+  fireEvent.click(within(confirm).getByRole('button', { name: 'OK' }))
+
+  await screen.findByText('削除できませんでした。サーバーが起動しているか確認してください。')
+  expect(screen.getByRole('dialog', { name: 'タスクの編集' })).toBeTruthy()
+  expect(titlesIn('未着手')).toEqual(INITIAL)
+})
+
+test('追加画面には、削除ボタンを出さない', async () => {
+  render(<App />)
+  await openDialog('未着手')
+  expect(screen.queryByRole('button', { name: '削除' })).toBeNull()
 })

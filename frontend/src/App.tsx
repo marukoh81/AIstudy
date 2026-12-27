@@ -38,6 +38,14 @@ export default function App() {
     )
   }
 
+  function handleTaskDeleted(deleted: Task) {
+    setSaveFailed(false)
+    setLists(
+      (current) =>
+        current?.map((list) => ({ ...list, tasks: list.tasks.filter((task) => task.id !== deleted.id) })) ?? null,
+    )
+  }
+
   /** 先に画面のカードを移してから保存し、失敗したら元の位置に戻す */
   async function handleTaskMoved(task: Task, position: TaskPosition) {
     if (lists === null) return
@@ -93,6 +101,7 @@ export default function App() {
             lists={lists}
             movable={!saving}
             onTaskSaved={handleTaskSaved}
+            onTaskDeleted={handleTaskDeleted}
             onTaskMoved={handleTaskMoved}
             onSort={handleSort}
           />
