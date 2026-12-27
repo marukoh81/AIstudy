@@ -14,6 +14,7 @@
 - [準備（最初の1回）](#準備最初の1回)
 - [起動](#起動)／[停止](#停止)
 - [DBの中を見る](#dbの中を見る)／[テストデータを入れる](#テストデータを入れる)
+- [バックアップと復元](#バックアップと復元)
 - [API](#api)
 - [テスト](#テスト)
 - [開発の進め方](#開発の進め方)
@@ -38,7 +39,7 @@
 
 ## 構成
 
-開発中は、次の3つを同じPCの中で動かします。どれも、ほかの端末からは接続できません。
+次の3つを同じPCの中で動かします。どれも、ほかの端末からは接続できません。
 
 ```mermaid
 flowchart LR
@@ -46,8 +47,6 @@ flowchart LR
     V -->|/api への通信を中継| S[バックエンド：Spring Boot<br>8080番]
     S -->|SQL| D[(DB：PostgreSQL<br>5432番、Dockerで起動)]
 ```
-
-普段使うときは、ビルドした画面をバックエンドに含めて1つのサーバーで動かす予定です（[#16](https://github.com/marukoh81/AIstudy/issues/16)）。
 
 ## 使っている技術
 
@@ -213,6 +212,50 @@ docker compose exec db psql -U taskmanagement -d taskmanagement
 ```sh
 docker compose exec -T db psql -U taskmanagement -d taskmanagement < dev/test-data.sql
 ```
+
+## バックアップと復元
+
+バックアップは、週1回と、プログラムを変更する前に行います。どちらも、画面とサーバーを止め、DBは動かしたまま、`backend`フォルダで実行します。
+
+```sh
+kill $(lsof -t -iTCP:8080 -iTCP:5173 -sTCP:LISTEN)   # 画面とサーバーを止める（動いていないときは不要）
+docker compose up -d --wait                          # DBが止まっていれば起動する
+```
+
+### バックアップを取る
+
+すべての表を1つのファイルに書き出し、ホームフォルダの`taskmanagement-backup`に、日時の付いた名前で保存します。
+
+```sh
+mkdir -p ~/taskmanagement-backup
+file=~/taskmanagement-backup/$(date +%Y%m%d-%H%M%S).dump
+docker compose exec -T db pg_dump -U taskmanagement -d taskmanagement -Fc > "$file" && echo "成功：$file"
+```
+
+「成功」とファイル名が表示されれば完了です。表示されなかったときのファイルは、途中までしか書かれていないため使えません。
+
+ファイルには自分のタスクが入るため、GitHubには登録しません。リポジトリの中に置いた場合も、名前が`.dump`で終わるファイルはGitの対象外になります。
+
+### 復元する
+
+**今のタスクは消え、バックアップを取ったときの内容に置き換わります。** 今の内容も残したいときは、先にバックアップを取ります。
+
+1. 保存したファイルの一覧を見ます。
+
+   ```sh
+   ls ~/taskmanagement-backup
+   ```
+
+2. 使うファイルの名前を指定して、復元します。
+
+   ```sh
+   file=~/taskmanagement-backup/20261227-190000.dump
+   docker compose exec -T db pg_restore -U taskmanagement -d taskmanagement --clean --if-exists --single-transaction < "$file" && echo "成功"
+   ```
+
+   「成功」と表示されれば完了です。途中で失敗したときは、何も変わらず、復元する前の内容が残ります。
+
+3. [起動](#起動)の手順でアプリを開き、タスクの内容と並び順を確かめます。
 
 ## API
 
