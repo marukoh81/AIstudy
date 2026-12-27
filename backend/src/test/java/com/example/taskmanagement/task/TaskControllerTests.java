@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.empty;
 import static org.hamcrest.Matchers.hasSize;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -345,6 +346,26 @@ class TaskControllerTests {
 		sort(1, "{\"key\": \"TITLE\"}").andExpect(status().isBadRequest());
 		sort(1, "{}").andExpect(status().isBadRequest());
 		sort(99, "{\"key\": \"PRIORITY\"}").andExpect(status().isNotFound());
+	}
+
+	@Test
+	void 削除したタスクはDBからも消え_ほかのタスクは残る() throws Exception {
+		long id = idOf("本を買う");
+		mockMvc.perform(delete("/api/tasks/{id}", id)).andExpect(status().isNoContent());
+
+		// 検索の前に、削除のSQLがDBへ送られる
+		search().andExpect(jsonPath("$[*].title", contains("レポートを書く", "達成率100%にする", "Write HTML")));
+		assertThat(jdbc.queryForObject("SELECT count(*) FROM tasks WHERE id = ?", Integer.class, id)).isZero();
+
+		mockMvc.perform(delete("/api/tasks/{id}", id)).andExpect(status().isNotFound());
+	}
+
+	@Test
+	void 削除した後も_末尾への登録と並べ替えができる() throws Exception {
+		mockMvc.perform(delete("/api/tasks/{id}", idOf("本を買う"))).andExpect(status().isNoContent());
+		createWithTexts("新しいタスク", "").andExpect(status().isCreated());
+		move(idOf("新しいタスク"), 1, idOf("達成率100%にする")).andExpect(status().isOk());
+		search("listId", "1").andExpect(jsonPath("$[*].title", contains("レポートを書く", "新しいタスク", "達成率100%にする")));
 	}
 
 }

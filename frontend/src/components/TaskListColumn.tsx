@@ -1,6 +1,7 @@
 import { useDroppable } from '@dnd-kit/core'
 import { useEffect, useRef } from 'react'
 import type { SortKey, Task, TaskList, TaskPosition } from '../types'
+import { getAddButtonId } from '../utils/cardId'
 import { DropLine } from './DropLine'
 import { TaskCard } from './TaskCard'
 
@@ -69,6 +70,7 @@ export function TaskListColumn({ list, movable, onSort, onAdd, onEdit }: Props) 
       {/* 線を出しても、下のボタンの位置がずれないようにする */}
       <div className="relative">{isOver && <DropLine className="absolute inset-x-3 -top-1.5" />}</div>
       <button
+        id={getAddButtonId(list.id)}
         type="button"
         onClick={onAdd}
         className="mx-3 mt-1 mb-3 cursor-pointer rounded-md p-2 text-left hover:bg-list-hover"

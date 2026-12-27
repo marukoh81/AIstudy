@@ -60,6 +60,11 @@ public class TaskCommandService {
 		return TaskResponse.from(task);
 	}
 
+	/** タスクをDBの表から行ごと消す（物理削除）。元には戻せない。タスクがなければ404を返す。 */
+	public void delete(Long id) {
+		taskRepository.delete(findTask(id));
+	}
+
 	/** リストのタスクを1回だけ並べ替える。同じ順位のタスクは、今の並び順を保つ。リストがなければ404を返す。 */
 	public TaskListResponse sort(Long listId, TaskSortKey key) {
 		TaskList list = taskListRepository.findById(listId)

@@ -7,6 +7,7 @@ import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
 import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -61,6 +62,13 @@ public class TaskController {
 	@PutMapping("/tasks/{id}/position")
 	public TaskResponse move(@PathVariable Long id, @Valid @RequestBody TaskMoveRequest request) {
 		return taskCommandService.move(id, request);
+	}
+
+	/** タスクの削除。DBからも消える。タスクがなければ404を返す。 */
+	@DeleteMapping("/tasks/{id}")
+	@ResponseStatus(HttpStatus.NO_CONTENT)
+	public void delete(@PathVariable Long id) {
+		taskCommandService.delete(id);
 	}
 
 	/** リストの並べ替え。並べ替えたリストを返す。誤った基準には400、リストがなければ404を返す。 */
