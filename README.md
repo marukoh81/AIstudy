@@ -20,17 +20,17 @@
 
 ## 機能と進み具合
 
-2026年12月27日の時点では、画面でタスクの一覧を見ることと新しく登録すること、APIで検索することができます。画面からの編集、削除、移動は、これから作ります。
+2026年12月27日の時点では、画面でタスクの一覧を見ること、登録すること、内容と状態を変更すること、ドラッグ&ドロップやボタンで移動・並べ替えすることができます。検索はAPIからできます。削除は、これから作ります。
 
 | 番号 | 機能 | 状況 |
 | --- | --- | --- |
 | F-01 | 「未着手」「進行中」「完了」の3つのリストに、タスクと件数を表示する | 完成 |
-| F-02 | タスクを追加する | 完成 |
-| F-03、F-04 | タスクを編集・削除する | 未着手（[#9](https://github.com/marukoh81/AIstudy/issues/9)、[#13](https://github.com/marukoh81/AIstudy/issues/13)） |
-| F-05、F-06 | ドラッグ&ドロップなどで、タスクを移動・並べ替えする | 未着手（[#10](https://github.com/marukoh81/AIstudy/issues/10)、[#13](https://github.com/marukoh81/AIstudy/issues/13)、[#14](https://github.com/marukoh81/AIstudy/issues/14)） |
+| F-02、F-03 | タスクを追加・編集する | 完成 |
+| F-04 | タスクを削除する | 未着手（[#9](https://github.com/marukoh81/AIstudy/issues/9)、[#13](https://github.com/marukoh81/AIstudy/issues/13)） |
+| F-05、F-06 | ドラッグ&ドロップや編集画面の「状態」で、タスクを移動・並べ替えする | 完成 |
 | F-07 | 期限切れを赤、当日を黄色で強調する | 完成 |
-| F-08 | 変更をDBへ自動で保存する | 追加の保存は完成。ほかの変更の保存は、F-03〜F-06、F-09と一緒に作る |
-| F-09 | ボタンで優先度順・期限順に並べ替える | 未着手（[#15](https://github.com/marukoh81/AIstudy/issues/15)） |
+| F-08 | 変更をDBへ自動で保存する | 追加、編集、移動、並べ替えの保存は完成。削除は、F-04と一緒に作る |
+| F-09 | ボタンで優先度順・期限順に並べ替える | 完成 |
 | F-10 | タイトルの文字、優先度、リストで検索する（APIのみ） | 完成 |
 
 各機能の完了条件は[機能要件](docs/機能要件.md)に、残りの作業は[イシューの一覧](https://github.com/marukoh81/AIstudy/issues)にあります。
@@ -60,7 +60,7 @@ flowchart LR
 | | TypeScript | 7.1.2 | 画面側の言語 |
 | | Vite | 8.4.6 | 開発用サーバーとビルド |
 | | Tailwind CSS | 4.3.5 | 見た目を整える |
-| | dnd-kit | 未導入 | ドラッグ&ドロップ（[#14](https://github.com/marukoh81/AIstudy/issues/14)で導入予定） |
+| | dnd-kit（@dnd-kit/core） | 6.3.1 | ドラッグ&ドロップ |
 | | Node.js | 26.15.1 | npmとViteを動かす |
 | | npm | 11.21.3 | 画面側のパッケージ管理 |
 | バックエンド | Java（OpenJDK） | 25.0.5.1 | サーバー側の言語 |
@@ -219,6 +219,9 @@ docker compose exec -T db psql -U taskmanagement -d taskmanagement < dev/test-da
 | `GET /api/lists` | 3つのリストと、それぞれのタスクを並び順どおりに返す |
 | `GET /api/tasks` | 条件に合うタスクを返す。条件は`keyword`（タイトルの文字）、`priority`（高・中・低）、`listId`（リスト番号）で、どれも省略できる。値が誤っているときは、エラー（400）を返す |
 | `POST /api/tasks` | タスクをリストの末尾に登録し、登録した内容を返す（201）。送るJSONの項目は、`listId`（リスト番号）、`title`、`priority`（高・中・低）が必須で、`description`と`dueDate`（`2026-12-31`の形）は省略できる。値が誤っているときは、登録せずにエラー（400）を返す |
+| `PUT /api/tasks/{id}` | タスクの全項目を置き換え、更新した内容を返す。送る項目は登録と同じで、省略した`description`と`dueDate`は空になる。`listId`を変えると、そのリストの末尾へ移る。値が誤っているときは400、タスクがないときは404を返す |
+| `PUT /api/tasks/{id}/position` | タスクを、`listId`のリストにある`beforeId`のタスクの前へ移し、移したタスクを返す。`beforeId`が`null`なら末尾へ移す。エラーは更新と同じ |
+| `POST /api/lists/{id}/sort` | リストを1回だけ並べ替え、並べ替えたリストを返す。`key`は`PRIORITY`（優先度順）か`DUE_DATE`（期限順）。値が誤っているときは400、リストがないときは404を返す |
 
 ```sh
 curl http://localhost:8080/api/lists

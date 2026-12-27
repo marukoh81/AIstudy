@@ -8,7 +8,9 @@ import jakarta.validation.constraints.Size;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -45,8 +47,26 @@ public class TaskController {
 	/** タスクの登録。リストの末尾に入れ、登録した内容を返す。誤った入力には400を返し、保存しない。 */
 	@PostMapping("/tasks")
 	@ResponseStatus(HttpStatus.CREATED)
-	public TaskResponse create(@Valid @RequestBody TaskCreateRequest request) {
+	public TaskResponse create(@Valid @RequestBody TaskSaveRequest request) {
 		return taskCommandService.create(request);
+	}
+
+	/** タスクの更新。全項目を置き換え、更新した内容を返す。誤った入力には400、タスクがなければ404を返す。 */
+	@PutMapping("/tasks/{id}")
+	public TaskResponse update(@PathVariable Long id, @Valid @RequestBody TaskSaveRequest request) {
+		return taskCommandService.update(id, request);
+	}
+
+	/** タスクの移動と並べ替え。誤った移動先には400、タスクがなければ404を返す。 */
+	@PutMapping("/tasks/{id}/position")
+	public TaskResponse move(@PathVariable Long id, @Valid @RequestBody TaskMoveRequest request) {
+		return taskCommandService.move(id, request);
+	}
+
+	/** リストの並べ替え。並べ替えたリストを返す。誤った基準には400、リストがなければ404を返す。 */
+	@PostMapping("/lists/{id}/sort")
+	public TaskListResponse sort(@PathVariable Long id, @Valid @RequestBody TaskSortRequest request) {
+		return taskCommandService.sort(id, request.key());
 	}
 
 }

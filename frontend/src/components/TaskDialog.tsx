@@ -1,10 +1,12 @@
 import { type FormEvent, useEffect, useRef, useState } from 'react'
-import { createTask } from '../api/tasks'
-import type { NewTask, Task, TaskList } from '../types'
+import { createTask, updateTask } from '../api/tasks'
+import type { Task, TaskInput, TaskList } from '../types'
 import { type TaskErrors, validateTask } from '../utils/validateTask'
 
 type Props = {
   lists: TaskList[]
+  /** 編集するタスク。追加のときはnull */
+  task: Task | null
   /** 「状態」に最初に入れるリスト */
   initialListId: number
   onSaved: (task: Task) => void
@@ -17,8 +19,8 @@ const INPUT =
 const BUTTON = 'min-w-24 cursor-pointer rounded-md border px-4 py-2 hover:brightness-95 disabled:cursor-default disabled:opacity-60'
 const ERROR = 'mt-1 text-sm text-danger'
 
-/** タスクの追加画面。表示している間だけ部品を置き、閉じたら外す */
-export function TaskDialog({ lists, initialListId, onSaved, onClose }: Props) {
+/** タスク編集画面。追加と編集の両方で使う。表示している間だけ部品を置き、閉じたら外す */
+export function TaskDialog({ lists, task, initialListId, onSaved, onClose }: Props) {
   const dialogRef = useRef<HTMLDialogElement>(null)
   const [errors, setErrors] = useState<TaskErrors>({})
   const [saving, setSaving] = useState(false)
@@ -35,7 +37,7 @@ export function TaskDialog({ lists, initialListId, onSaved, onClose }: Props) {
     const form = event.currentTarget
     const data = new FormData(form)
     const text = (name: string) => String(data.get(name))
-    const task: NewTask = {
+    const input: TaskInput = {
       listId: Number(text('listId')),
       title: text('title').trim(),
       description: text('description'),
@@ -43,7 +45,7 @@ export function TaskDialog({ lists, initialListId, onSaved, onClose }: Props) {
       dueDate: text('dueDate') || null,
     }
 
-    const found = validateTask(task)
+    const found = validateTask(input)
     setErrors(found)
     setFailed(false)
     const invalidName = found.title ? 'title' : found.description ? 'description' : null
@@ -54,7 +56,7 @@ export function TaskDialog({ lists, initialListId, onSaved, onClose }: Props) {
 
     setSaving(true)
     try {
-      onSaved(await createTask(task))
+      onSaved(await (task === null ? createTask(input) : updateTask(task.id, input)))
       // closeを呼ぶと、開く前に選んでいたボタンへフォーカスが戻る
       dialogRef.current?.close()
     } catch {
@@ -68,13 +70,13 @@ export function TaskDialog({ lists, initialListId, onSaved, onClose }: Props) {
       ref={dialogRef}
       aria-labelledby="dialog-heading"
       className="m-auto w-[560px] rounded-xl p-6 text-main shadow-2xl backdrop:bg-black/45"
-      // 保存中にEscキーで閉じると、取り消したつもりのタスクが登録されてしまう
+      // 保存中にEscキーで閉じると、取り消したつもりの内容が保存されてしまう
       onCancel={(event) => saving && event.preventDefault()}
       onClose={onClose}
     >
       <form noValidate onSubmit={handleSubmit}>
         <h2 id="dialog-heading" className="mb-4 text-[19px] font-bold">
-          タスクの追加
+          {task === null ? 'タスクの追加' : 'タスクの編集'}
         </h2>
 
         <div className="mb-4">
@@ -84,6 +86,7 @@ export function TaskDialog({ lists, initialListId, onSaved, onClose }: Props) {
           <input
             id="task-title"
             name="title"
+            defaultValue={task?.title}
             autoComplete="off"
             required
             aria-invalid={errors.title !== undefined}
@@ -102,6 +105,7 @@ export function TaskDialog({ lists, initialListId, onSaved, onClose }: Props) {
           <textarea
             id="task-description"
             name="description"
+            defaultValue={task?.description}
             rows={5}
             aria-invalid={errors.description !== undefined}
             aria-describedby="description-error"
@@ -117,7 +121,7 @@ export function TaskDialog({ lists, initialListId, onSaved, onClose }: Props) {
             <label htmlFor="task-priority" className={LABEL}>
               優先度
             </label>
-            <select id="task-priority" name="priority" defaultValue="中" className={`${INPUT} h-[42px]`}>
+            <select id="task-priority" name="priority" defaultValue={task?.priority ?? '中'} className={`${INPUT} h-[42px]`}>
               <option>高</option>
               <option>中</option>
               <option>低</option>
@@ -127,7 +131,14 @@ export function TaskDialog({ lists, initialListId, onSaved, onClose }: Props) {
             <label htmlFor="task-due" className={LABEL}>
               期限
             </label>
-            <input id="task-due" name="dueDate" type="date" max="9999-12-31" className={`${INPUT} h-[42px]`} />
+            <input
+              id="task-due"
+              name="dueDate"
+              type="date"
+              max="9999-12-31"
+              defaultValue={task?.dueDate ?? ''}
+              className={`${INPUT} h-[42px]`}
+            />
           </div>
           <div>
             <label htmlFor="task-list" className={LABEL}>

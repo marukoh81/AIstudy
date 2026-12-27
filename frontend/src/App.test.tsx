@@ -1,7 +1,7 @@
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
-import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import App from './App'
-import type { NewTask, Task, TaskList } from './types'
+import type { Task, TaskInput, TaskList } from './types'
 
 const task = (id: number, listId: number, values: Partial<Task> = {}): Task => ({
   id,
@@ -113,14 +113,14 @@ test.each([
 })
 
 /** 一覧はLISTSを返し、登録はcreateの結果を返す。登録で送った内容は、戻り値の配列に入る */
-function stubCreate(create: (sent: NewTask) => Response) {
-  const sent: NewTask[] = []
+function stubCreate(create: (sent: TaskInput) => Response) {
+  const sent: TaskInput[] = []
   vi.stubGlobal(
     'fetch',
     vi.fn(async (url: string, init?: RequestInit) => {
       if (init?.method !== 'POST') return new Response(JSON.stringify(LISTS))
       expect(url).toBe('/api/tasks')
-      const body = JSON.parse(String(init.body)) as NewTask
+      const body = JSON.parse(String(init.body)) as TaskInput
       sent.push(body)
       return create(body)
     }),
@@ -128,7 +128,7 @@ function stubCreate(create: (sent: NewTask) => Response) {
   return sent
 }
 
-const created = (sent: NewTask) => new Response(JSON.stringify({ ...sent, id: 100 }), { status: 201 })
+const created = (sent: TaskInput) => new Response(JSON.stringify({ ...sent, id: 100 }), { status: 201 })
 
 async function openDialog(listName: string) {
   const column = await screen.findByRole('region', { name: listName })
@@ -217,4 +217,234 @@ test('キャンセルすると、登録せずに入力を破棄する', async ()
   await openDialog('未着手')
   expect(screen.getByLabelText<HTMLInputElement>(/タイトル/).value).toBe('')
   expect(sent).toEqual([])
+})
+
+/** 一覧はLISTSを返し、更新はstatusで応える。更新で送った先と内容は、戻り値の配列に入る */
+function stubUpdate(status = 200) {
+  const sent: { url: string; body: TaskInput }[] = []
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string, init?: RequestInit) => {
+      if (init?.method !== 'PUT') return new Response(JSON.stringify(LISTS))
+      const body = JSON.parse(String(init.body)) as TaskInput
+      sent.push({ url, body })
+      return new Response(JSON.stringify({ ...body, id: Number(url.split('/').at(-1)) }), { status })
+    }),
+  )
+  return sent
+}
+
+const titlesIn = (listName: string) =>
+  within(screen.getByRole('region', { name: listName }))
+    .queryAllByRole('listitem')
+    .map((item) => item.querySelector('p')!.textContent)
+
+async function openCard(title: string) {
+  fireEvent.click(await screen.findByRole('button', { name: title }))
+  return screen.getByRole('dialog', { name: 'タスクの編集' })
+}
+
+const valueOf = (label: RegExp | string) => screen.getByLabelText<HTMLInputElement>(label).value
+
+test('カードを押すと登録した内容が入った編集画面が開き、保存すると同じ位置に反映する', async () => {
+  const sent = stubUpdate()
+  render(<App />)
+  await openCard('今日のタスク')
+  expect([/タイトル/, '説明文', '優先度', '期限', '状態'].map(valueOf)).toEqual([
+    '今日のタスク',
+    '',
+    '中',
+    '2026-12-26',
+    '1',
+  ])
+
+  input(/タイトル/, '変更後')
+  input('説明文', '説明')
+  input('優先度', '低')
+  input('期限', '')
+  save()
+
+  await screen.findByText('変更後')
+  expect(sent).toEqual([
+    {
+      url: '/api/tasks/2',
+      body: { listId: 1, title: '変更後', description: '説明', priority: '低', dueDate: null },
+    },
+  ])
+  expect(titlesIn('未着手')).toEqual(['期限切れのタスク', '変更後', '明日のタスク', '<b>太字</b>'])
+  expect(screen.queryByRole('dialog')).toBeNull()
+})
+
+test('状態を変えて保存すると、移動先の末尾に入り、フォーカスもそのカードに移る', async () => {
+  stubUpdate()
+  render(<App />)
+  await openCard('期限切れのタスク')
+  input('状態', '3')
+  save()
+
+  await vi.waitFor(() => expect(titlesIn('完了')).toEqual(['終わったタスク', '期限切れのタスク']))
+  expect(titlesIn('未着手')).toEqual(['今日のタスク', '明日のタスク', '<b>太字</b>'])
+  expect((await card('期限切れのタスク')).className).toContain('bg-white')
+  expect(document.activeElement).toBe(screen.getByRole('button', { name: '期限切れのタスク' }))
+})
+
+test('更新に失敗したら、一覧を変えず、入力を残してメッセージを出す', async () => {
+  stubUpdate(500)
+  render(<App />)
+  await openCard('今日のタスク')
+  input(/タイトル/, '変更後')
+  input('状態', '2')
+  save()
+
+  await screen.findByText('保存できませんでした。サーバーが起動しているか確認してください。')
+  expect(valueOf(/タイトル/)).toBe('変更後')
+  expect(valueOf('状態')).toBe('2')
+  expect(titlesIn('未着手')).toContain('今日のタスク')
+  expect(titlesIn('進行中')).toEqual([])
+})
+
+/** 移動だけに応える。移動で送った先と内容は、戻り値の配列に入る */
+function stubMove(status = 200) {
+  const sent: { url: string; body: unknown }[] = []
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string, init?: RequestInit) => {
+      if (init?.method !== 'PUT') return new Response(JSON.stringify(LISTS))
+      sent.push({ url, body: JSON.parse(String(init.body)) })
+      return new Response('{}', { status })
+    }),
+  )
+  return sent
+}
+
+/** jsdomは配置を計算しないため、リストを幅100で横に並べ、カードを高さ40で縦に並べたことにする */
+function stubLayout() {
+  vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+    const section = this.closest('section')
+    if (!section) return new DOMRect()
+    const x = [...document.querySelectorAll('section')].indexOf(section) * 100
+    if (this === section) return new DOMRect(x, 0, 90, 400)
+    const index = [...section.querySelectorAll('li')].indexOf(this as HTMLLIElement)
+    return index === -1 ? new DOMRect() : new DOMRect(x, 50 + index * 50, 90, 40)
+  })
+}
+
+async function drag(title: string, x: number, y: number, drop = true) {
+  const pointer = { isPrimary: true, button: 0, pointerId: 1 }
+  const item = await card(title)
+  const start = item.getBoundingClientRect()
+  const move = (clientX: number, clientY: number) =>
+    act(async () => {
+      fireEvent.pointerMove(document, { ...pointer, clientX, clientY })
+    })
+  await act(async () => {
+    fireEvent.pointerDown(item, { ...pointer, clientX: start.x + 10, clientY: start.y + 10 })
+  })
+  await move(start.x + 20, start.y + 20)
+  await move(x, y)
+  if (drop) {
+    await act(async () => {
+      fireEvent.pointerUp(document, { ...pointer, clientX: x, clientY: y })
+    })
+  }
+}
+
+const INITIAL = ['期限切れのタスク', '今日のタスク', '明日のタスク', '<b>太字</b>']
+
+describe('ドラッグ&ドロップ', () => {
+  beforeEach(stubLayout)
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+
+  test.each([
+    ['別のリストの途中', '今日のタスク', 210, 55, 3, 3, '完了', ['今日のタスク', '終わったタスク']],
+    ['別のリストの末尾', '今日のタスク', 210, 300, 3, null, '完了', ['終わったタスク', '今日のタスク']],
+    ['空のリスト', '今日のタスク', 110, 200, 2, null, '進行中', ['今日のタスク']],
+    ['同じリストの上', '明日のタスク', 10, 55, 1, 9, '未着手', [INITIAL[2], INITIAL[0], INITIAL[1], INITIAL[3]]],
+    ['同じリストの末尾', '期限切れのタスク', 10, 300, 1, null, '未着手', [...INITIAL.slice(1), INITIAL[0]]],
+  ])('%sへ移して保存する', async (_, title, x, y, listId, beforeId, listName, titles) => {
+    const sent = stubMove()
+    render(<App />)
+    const id = LISTS[0].tasks.find((item) => item.title === title)!.id
+    await drag(title, x, y)
+
+    expect(sent).toEqual([{ url: `/api/tasks/${id}/position`, body: { listId, beforeId } }])
+    expect(titlesIn(listName)).toEqual(titles)
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+
+  test('ドラッグ中は、入る位置に線を出す', async () => {
+    stubMove()
+    render(<App />)
+    await drag('今日のタスク', 210, 55, false)
+    expect(within(await card('終わったタスク')).getByTestId('drop-line')).toBeTruthy()
+    expect(screen.getAllByTestId('drop-line')).toHaveLength(1)
+
+    // ドラッグを取り消すと、線が消えて元のままになる
+    await act(async () => {
+      fireEvent.keyDown(document, { code: 'Escape' })
+    })
+    expect(screen.queryByTestId('drop-line')).toBeNull()
+    expect(titlesIn('未着手')).toEqual(INITIAL)
+  })
+
+  test.each([
+    ['リストの外', 900, 300],
+    ['元と同じ位置', 10, 120],
+  ])('%sでドロップしたら、何も変えない', async (_, x, y) => {
+    const sent = stubMove()
+    render(<App />)
+    await drag('今日のタスク', x, y)
+    expect(titlesIn('未着手')).toEqual(INITIAL)
+    expect(sent).toEqual([])
+  })
+
+  test('保存に失敗したら、元の位置に戻してメッセージを出す', async () => {
+    stubMove(500)
+    render(<App />)
+    await drag('今日のタスク', 210, 55)
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      '保存できませんでした。サーバーが起動しているか確認してください。',
+    )
+    expect(titlesIn('未着手')).toEqual(INITIAL)
+    expect(titlesIn('完了')).toEqual(['終わったタスク'])
+  })
+})
+
+/** 並べ替えには、そのリストを逆順にして応える。送った先と内容は、戻り値の配列に入る */
+function stubSort(status = 200) {
+  const sent: { url: string; body: unknown }[] = []
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string, init?: RequestInit) => {
+      if (init?.method !== 'POST') return new Response(JSON.stringify(LISTS))
+      sent.push({ url, body: JSON.parse(String(init.body)) })
+      return new Response(JSON.stringify({ ...LISTS[0], tasks: LISTS[0].tasks.toReversed() }), { status })
+    }),
+  )
+  return sent
+}
+
+test.each([
+  ['優先度順', 'PRIORITY'],
+  ['期限順', 'DUE_DATE'],
+])('「%s」を押すと、そのリストだけをAPIが返した順に並べ替える', async (label, key) => {
+  const sent = stubSort()
+  render(<App />)
+  fireEvent.click(await screen.findByRole('button', { name: `未着手を${label}に並べ替え` }))
+
+  await vi.waitFor(() => expect(titlesIn('未着手')).toEqual(INITIAL.toReversed()))
+  expect(sent).toEqual([{ url: '/api/lists/1/sort', body: { key } }])
+  expect(titlesIn('完了')).toEqual(['終わったタスク'])
+})
+
+test('並べ替えの保存に失敗したら、並び順を変えずにメッセージを出す', async () => {
+  stubSort(500)
+  render(<App />)
+  fireEvent.click(await screen.findByRole('button', { name: '未着手を期限順に並べ替え' }))
+  expect((await screen.findByRole('alert')).textContent).toBe(
+    '保存できませんでした。サーバーが起動しているか確認してください。',
+  )
+  expect(titlesIn('未着手')).toEqual(INITIAL)
 })
