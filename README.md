@@ -221,7 +221,7 @@ docker compose exec -T db psql -U taskmanagement -d taskmanagement < dev/test-da
 | --- | --- |
 | `GET /api/lists` | 3つのリストと、それぞれのタスクを並び順どおりに返す |
 | `GET /api/tasks` | 条件に合うタスクを返す。条件は`keyword`（タイトルの文字）、`priority`（高・中・低）、`listId`（リスト番号）で、どれも省略できる。値が誤っているときは、エラー（400）を返す |
-| `POST /api/tasks` | タスクをリストの末尾に登録し、登録した内容を返す（201）。送るJSONの項目は、`listId`（リスト番号）、`title`、`priority`（高・中・低）が必須で、`description`と`dueDate`（`2026-12-31`の形）は省略できる。`title`の前後の空白は除く。値が誤っているときは、登録せずにエラー（400）を返す |
+| `POST /api/tasks` | タスクをリストの末尾に登録し、登録した内容を返す（201）。送るJSONの項目は、`listId`（リスト番号）、`title`、`priority`（高・中・低）が必須で、`description`と`dueDate`（`2026-12-31`の形。西暦1年から9999年まで）は省略できる。`title`の前後の空白は除く。値が誤っているときは、登録せずにエラー（400）を返す |
 | `PUT /api/tasks/{id}` | タスクの全項目を置き換え、更新した内容を返す。送る項目は登録と同じで、省略した`description`と`dueDate`は空になる。`listId`を変えると、そのリストの末尾へ移る。値が誤っているときは400、タスクがないときは404を返す |
 | `PUT /api/tasks/{id}/position` | タスクを、`listId`のリストにある`beforeId`のタスクの前へ移し、移したタスクを返す。`beforeId`が`null`なら末尾へ移す。エラーは更新と同じ |
 | `DELETE /api/tasks/{id}` | タスクをDBから完全に削除する（204）。元には戻せない。タスクがないときは404を返す |

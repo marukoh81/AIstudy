@@ -4,7 +4,6 @@ import java.util.List;
 
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Pattern;
-import jakarta.validation.constraints.Size;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -37,9 +36,10 @@ public class TaskController {
 		return taskQueryService.findLists();
 	}
 
-	/** タスクの検索。条件はすべて省略でき、誤った値には400を返す。 */
+	/** タスクの検索。条件はすべて省略でき、誤った値には400を返す。文字の確かめ方は{@link TaskSaveRequest}と同じ。 */
 	@GetMapping("/tasks")
-	public List<TaskResponse> tasks(@RequestParam(defaultValue = "") @Size(max = 100) String keyword,
+	public List<TaskResponse> tasks(
+			@RequestParam(defaultValue = "") @Pattern(regexp = "[^\\x00]{0,100}") String keyword,
 			@RequestParam(required = false) @Pattern(regexp = "高|中|低") String priority,
 			@RequestParam(required = false) Long listId) {
 		return taskQueryService.search(keyword, priority, listId);

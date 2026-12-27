@@ -41,6 +41,11 @@ export function Board({ lists, movable, onTaskSaved, onTaskDeleted, onTaskMoved,
   // 少し動かすまではドラッグとせず、クリックで編集画面を開けるようにする
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 5 } }))
 
+  /** 保存中に開くと、後から届いた結果が編集した内容を上書きするおそれがあるため、開かない */
+  function openDialog(task: Task | null, listId: number) {
+    if (movable) setOpened({ task, listId })
+  }
+
   function handleDragEnd({ active, over }: DragEndEvent) {
     setDragged(null)
     // リストの外でドロップしたときは、元の位置のままにする
@@ -80,8 +85,8 @@ export function Board({ lists, movable, onTaskSaved, onTaskDeleted, onTaskMoved,
             list={list}
             movable={movable}
             onSort={(key) => onSort(list.id, key)}
-            onAdd={() => setOpened({ task: null, listId: list.id })}
-            onEdit={(task) => setOpened({ task, listId: list.id })}
+            onAdd={() => openDialog(null, list.id)}
+            onEdit={(task) => openDialog(task, list.id)}
           />
         ))}
         <DragOverlay dropAnimation={null}>{dragged && <DraggedCard task={dragged} />}</DragOverlay>
