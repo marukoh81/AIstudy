@@ -81,22 +81,22 @@ test('期限切れと当日を、色と文字で区別する', async () => {
 
   const overdue = await card('期限切れのタスク')
   expect(overdue.textContent).toContain('優先度：高')
-  expect(overdue.textContent).toContain('期限切れ 12/25')
+  expect(overdue.textContent).toContain('期限切れ 12/25(金)')
   expect(overdue.className).toContain('bg-overdue')
 
   const today = await card('今日のタスク')
-  expect(today.textContent).toContain('今日 12/26')
+  expect(today.textContent).toContain('今日 12/26(土)')
   expect(today.className).toContain('bg-today')
 
   const tomorrow = await card('明日のタスク')
-  expect(tomorrow.textContent).toMatch(/中12\/27$/)
+  expect(tomorrow.textContent).toMatch(/中12\/27\(日\)$/)
   expect(tomorrow.className).toContain('bg-white')
 })
 
 test('完了したタスクは、期限を過ぎていても強調しない', async () => {
   render(<App />)
   const done = await card('終わったタスク')
-  expect(done.textContent).toMatch(/中12\/20$/)
+  expect(done.textContent).toMatch(/中12\/20\(日\)$/)
   expect(done.className).toContain('bg-white')
 })
 
