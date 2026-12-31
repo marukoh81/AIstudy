@@ -29,10 +29,16 @@ export function getDueState(task: Task): DueState {
   return task.dueDate === today() ? 'today' : 'normal'
 }
 
-/** 「期限切れ 12/20」のような、期限の表示を返す。期限がなければnull */
+/** 「期限切れ 12/20(日)」のような、期限の表示を返す。期限がなければnull */
 export function getDueText(task: Task): string | null {
   if (task.dueDate === null) return null
-  const [, month, day] = task.dueDate.split('-').map(Number)
+  // 日付だけの文字列は世界標準時として読まれるため、表示も世界標準時にそろえ、時差で日付がずれないようにする
+  const date = new Date(task.dueDate).toLocaleDateString('ja-JP', {
+    month: 'numeric',
+    day: 'numeric',
+    weekday: 'short',
+    timeZone: 'UTC',
+  })
   const label = { overdue: '期限切れ ', today: '今日 ', normal: '' }[getDueState(task)]
-  return `${label}${month}/${day}`
+  return `${label}${date}`
 }
