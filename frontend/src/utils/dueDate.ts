@@ -12,6 +12,16 @@ function today(): string {
   return `${now.getFullYear()}-${month}-${day}`
 }
 
+/** 「2026年12月24日(木)」のような、このPCの時刻での今日の表示を返す */
+export function getTodayText(): string {
+  return new Date().toLocaleDateString('ja-JP', {
+    year: 'numeric',
+    month: 'long',
+    day: 'numeric',
+    weekday: 'short',
+  })
+}
+
 /** 期限の状態を返す。期限のないタスクと、完了したタスクは強調しない */
 export function getDueState(task: Task): DueState {
   if (task.dueDate === null || task.listId === DONE_LIST_ID) return 'normal'

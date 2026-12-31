@@ -3,6 +3,7 @@ import { fetchLists, sortList } from './api/lists'
 import { saveTaskPosition } from './api/tasks'
 import { Board } from './components/Board'
 import type { SortKey, Task, TaskList, TaskPosition } from './types'
+import { getTodayText } from './utils/dueDate'
 import { getPosition, moveTask } from './utils/taskPosition'
 
 export default function App() {
@@ -81,8 +82,9 @@ export default function App() {
 
   return (
     <div className="flex h-screen flex-col">
-      <header className="px-8 py-4">
+      <header className="flex items-baseline gap-4 px-8 py-4">
         <h1 className="text-[22px] font-bold">タスク管理</h1>
+        <p className="text-sub">{getTodayText()}</p>
       </header>
       {failed ? (
         <p role="alert" className="mx-8 rounded-md bg-overdue px-4 py-2.5 text-overdue-text">

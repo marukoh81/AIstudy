@@ -71,6 +71,11 @@ test('リスト、件数、カードをAPIが返した順に表示する', async
   expect(within(columns[1]).getByText('タスクはありません')).toBeTruthy()
 })
 
+test('見出しの横に、今日の日付と曜日を表示する', () => {
+  render(<App />)
+  expect(within(screen.getByRole('banner')).getByText('2026年12月26日(土)')).toBeTruthy()
+})
+
 test('期限切れと当日を、色と文字で区別する', async () => {
   render(<App />)
 
